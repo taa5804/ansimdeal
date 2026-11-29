@@ -165,8 +165,16 @@
       "destination": "/api/apt-page?mode=broker-sitemap"
     },
     {
+      "source": "/store-search/:region/:city/:place/:category",
+      "destination": "/api/apt-page?mode=store-page&region=:region&city=:city&place=:place&category=:category"
+    },
+    {
       "source": "/store-search/:region/:city/:place",
       "destination": "/api/apt-page?mode=store-page&region=:region&city=:city&place=:place"
+    },
+    {
+      "source": "/sitemaps/stores-:page.xml",
+      "destination": "/api/apt-page?mode=store-sitemap-page&page=:page"
     },
     {
       "source": "/store-sitemap.xml",
@@ -234,7 +242,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
         }
       ]
     },
@@ -243,7 +251,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
         }
       ]
     },

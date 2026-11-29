@@ -82,19 +82,25 @@ module.exports = async function handler(req, res) {
       });
 
       let storeUrls = [];
-      try {
-        const smRes = await fetch("https://www.ansimdeal.com/store-sitemap.xml", {
-          headers: { "User-Agent": "AnsimdealAutoIndexNow/1.0" }
-        });
-        if (smRes.ok) {
-          const xmlText = await smRes.text();
-          const matches = xmlText.match(/<loc>(https:\/\/www\.ansimdeal\.com\/[^<]+)<\/loc>/g) || [];
-          storeUrls = matches.map(function(m) {
-            return m.replace(/^<loc>|<\/loc>$/g, "").replace(/&amp;/g, "&");
-          });
+      const smTargets = [
+        "https://www.ansimdeal.com/store-sitemap.xml",
+        "https://www.ansimdeal.com/sitemaps/stores-1.xml",
+        "https://www.ansimdeal.com/sitemaps/stores-2.xml",
+        "https://www.ansimdeal.com/sitemaps/stores-3.xml"
+      ];
+      for (const smUrl of smTargets) {
+        try {
+          const smRes = await fetch(smUrl, { headers: { "User-Agent": "AnsimdealAutoIndexNow/1.0" } });
+          if (smRes.ok) {
+            const xmlText = await smRes.text();
+            const matches = xmlText.match(/<loc>(https:\/\/www\.ansimdeal\.com\/[^<]+)<\/loc>/g) || [];
+            for (const m of matches) {
+              storeUrls.push(m.replace(/^<loc>|<\/loc>$/g, "").replace(/&amp;/g, "&"));
+            }
+          }
+        } catch (e) {
+          console.error("AUTO INDEXNOW SITEMAP FETCH ERR:", smUrl, e);
         }
-      } catch (e) {
-        console.error("AUTO INDEXNOW SITEMAP FETCH ERR:", e);
       }
 
       const urlList = Array.from(new Set(coreUrls.concat(storeUrls))).slice(0, 10000);
@@ -146,7 +152,7 @@ module.exports = async function handler(req, res) {
   const isMartDomain = rawHost.includes("wooriapt.ai.kr");
   const reqHost = isAnsim ? "www.ansimdeal.com" : isMartDomain ? "wooriapt.ai.kr" : "www.wooriapt.app";
   const SITE_ORIGIN = "https://" + reqHost;
-  const lastmod = new Date().toISOString().split("T")[0];
+  const lastmod = isAnsim ? "2026-11-29" : new Date().toISOString().split("T")[0];
 
   if (req.query && req.query.mode === "pages") {
     const list = isAnsim ? ANSIM_PAGES_LIST : WOORI_PAGES_LIST;
@@ -197,10 +203,15 @@ module.exports = async function handler(req, res) {
         let sitemapUrls = [];
 
     if (isAnsim) {
-      // 안심딜은 상가·점포 안심거래 전용 사이트맵만 인덱싱 (우리아파트 중복 배제 & 404 제거)
+      // 안심딜 상가·점포 전용 사이트맵 (핵심 상권 동 + 핵심 1,000개 동 × 10대 업종 = 13,000+ 고검색량 페이지)
       sitemapUrls = [
         SITE_ORIGIN + "/pages-sitemap.xml",
-        SITE_ORIGIN + "/store-sitemap.xml"
+        SITE_ORIGIN + "/store-sitemap.xml",
+        SITE_ORIGIN + "/sitemaps/stores-1.xml",
+        SITE_ORIGIN + "/sitemaps/stores-2.xml",
+        SITE_ORIGIN + "/sitemaps/stores-3.xml",
+        SITE_ORIGIN + "/sitemaps/stores-4.xml",
+        SITE_ORIGIN + "/sitemaps/stores-5.xml"
       ];
     } else if (isMartDomain) {
       sitemapUrls = [

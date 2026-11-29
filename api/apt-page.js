@@ -2837,8 +2837,266 @@ async function handleBrokerSitemap(req, res) {
 }
 
 /* =========================================
-   상가·점포 안심딜 자동 검색 페이지 (/store-search/:region/:city/:place)
+   상가·점포 안심딜 자동 검색 페이지 (/store-search/:region/:city/:place[/:category])
+   - 전국 주요 도심 핵심 상권(아파트 없는 을지로·명동·종로·동성로·충장로 등) 100% 포함
+   - 핵심 상권 × 10대 고검색량 업종 롱테일 페이지 + 실시간 복비 50% 절감 계산기
+   - 클릭을 부르는 실검색 제목/설명 + 업종별 권리금·인허가·특약 고밀도 콘텐츠
 ========================================= */
+
+const STORE_SITEMAP_LASTMOD = "2026-11-29";
+const STORE_CATEGORY_ROWS_PER_SITEMAP = 2000;
+const STORE_CATEGORY_SITEMAP_COUNT = 5;
+
+const MAJOR_COMMERCIAL_DISTRICTS = [
+  ["서울특별시", "중구", "을지로1가"], ["서울특별시", "중구", "을지로2가"], ["서울특별시", "중구", "을지로3가"],
+  ["서울특별시", "중구", "을지로4가"], ["서울특별시", "중구", "을지로5가"], ["서울특별시", "중구", "을지로6가"],
+  ["서울특별시", "중구", "명동1가"], ["서울특별시", "중구", "명동2가"], ["서울특별시", "중구", "충무로1가"],
+  ["서울특별시", "중구", "충무로2가"], ["서울특별시", "중구", "충무로3가"], ["서울특별시", "중구", "인현동1가"],
+  ["서울특별시", "중구", "저동2가"], ["서울특별시", "중구", "필동2가"], ["서울특별시", "중구", "다동"],
+  ["서울특별시", "중구", "무교동"], ["서울특별시", "중구", "소공동"], ["서울특별시", "중구", "북창동"],
+  ["서울특별시", "중구", "남대문로1가"], ["서울특별시", "중구", "남대문로4가"], ["서울특별시", "중구", "신당동"],
+  ["서울특별시", "종로구", "종로1가"], ["서울특별시", "종로구", "종로2가"], ["서울특별시", "종로구", "종로3가"],
+  ["서울특별시", "종로구", "종로4가"], ["서울특별시", "종로구", "종로5가"], ["서울특별시", "종로구", "관철동"],
+  ["서울특별시", "종로구", "관훈동"], ["서울특별시", "종로구", "인사동"], ["서울특별시", "종로구", "세종로"],
+  ["서울특별시", "종로구", "청진동"], ["서울특별시", "종로구", "서린동"], ["서울특별시", "종로구", "내수동"],
+  ["서울특별시", "종로구", "당주동"], ["서울특별시", "종로구", "내자동"], ["서울특별시", "종로구", "동숭동"],
+  ["서울특별시", "종로구", "혜화동"], ["서울특별시", "종로구", "익선동"], ["서울특별시", "종로구", "삼청동"],
+  ["서울특별시", "강남구", "역삼동"], ["서울특별시", "강남구", "논현동"], ["서울특별시", "강남구", "신사동"],
+  ["서울특별시", "강남구", "압구정동"], ["서울특별시", "강남구", "청담동"], ["서울특별시", "강남구", "삼성동"],
+  ["서울특별시", "강남구", "대치동"], ["서울특별시", "강남구", "도곡동"], ["서울특별시", "강남구", "개포동"],
+  ["서울특별시", "서초구", "서초동"], ["서울특별시", "서초구", "반포동"], ["서울특별시", "서초구", "잠원동"],
+  ["서울특별시", "서초구", "방배동"], ["서울특별시", "서초구", "양재동"],
+  ["서울특별시", "마포구", "서교동"], ["서울특별시", "마포구", "동교동"], ["서울특별시", "마포구", "연남동"],
+  ["서울특별시", "마포구", "합정동"], ["서울특별시", "마포구", "상수동"], ["서울특별시", "마포구", "망원동"],
+  ["서울특별시", "마포구", "공덕동"], ["서울특별시", "마포구", "도화동"],
+  ["서울특별시", "성동구", "성수동1가"], ["서울특별시", "성동구", "성수동2가"], ["서울특별시", "성동구", "왕십리동"],
+  ["서울특별시", "성동구", "행당동"], ["서울특별시", "성동구", "옥수동"],
+  ["서울특별시", "용산구", "이태원동"], ["서울특별시", "용산구", "한남동"], ["서울특별시", "용산구", "한강로2가"],
+  ["서울특별시", "용산구", "한강로3가"], ["서울특별시", "용산구", "남영동"],
+  ["서울특별시", "송파구", "잠실동"], ["서울특별시", "송파구", "잠실본동"], ["서울특별시", "송파구", "신천동"],
+  ["서울특별시", "송파구", "방이동"], ["서울특별시", "송파구", "석촌동"], ["서울특별시", "송파구", "송파동"],
+  ["서울특별시", "송파구", "문정동"], ["서울특별시", "송파구", "가락동"],
+  ["서울특별시", "영등포구", "여의도동"], ["서울특별시", "영등포구", "영등포동"], ["서울특별시", "영등포구", "문래동3가"],
+  ["서울특별시", "영등포구", "당산동"], ["서울특별시", "광진구", "화양동"], ["서울특별시", "광진구", "자양동"],
+  ["서울특별시", "광진구", "구의동"], ["서울특별시", "관악구", "봉천동"], ["서울특별시", "관악구", "신림동"],
+  ["서울특별시", "서대문구", "창천동"], ["서울특별시", "서대문구", "대현동"], ["서울특별시", "강서구", "마곡동"],
+  ["서울특별시", "강서구", "화곡동"], ["서울특별시", "구로구", "구로동"], ["서울특별시", "금천구", "가산동"],
+  ["서울특별시", "노원구", "상계동"], ["서울특별시", "강동구", "천호동"], ["서울특별시", "동작구", "사당동"],
+  ["서울특별시", "동작구", "노량진동"], ["서울특별시", "동대문구", "회기동"], ["서울특별시", "성북구", "안암동5가"],
+  ["부산광역시", "부산진구", "부전동"], ["부산광역시", "부산진구", "전포동"], ["부산광역시", "중구", "남포동1가"],
+  ["부산광역시", "중구", "남포동2가"], ["부산광역시", "중구", "광복동1가"], ["부산광역시", "해운대구", "우동"],
+  ["부산광역시", "해운대구", "중동"], ["부산광역시", "수영구", "광안동"], ["부산광역시", "수영구", "민락동"],
+  ["부산광역시", "남구", "대연동"], ["부산광역시", "동래구", "명륜동"], ["부산광역시", "금정구", "장전동"],
+  ["대구광역시", "중구", "동성로1가"], ["대구광역시", "중구", "동성로2가"], ["대구광역시", "중구", "동성로3가"],
+  ["대구광역시", "중구", "삼덕동1가"], ["대구광역시", "중구", "공평동"], ["대구광역시", "중구", "봉산동"],
+  ["대구광역시", "수성구", "범어동"], ["대구광역시", "수성구", "황금동"], ["대구광역시", "수성구", "수성동1가"],
+  ["대구광역시", "달서구", "상인동"], ["대구광역시", "달서구", "용산동"], ["대구광역시", "북구", "칠성동2가"],
+  ["광주광역시", "동구", "충장로1가"], ["광주광역시", "동구", "충장로2가"], ["광주광역시", "동구", "충장로3가"],
+  ["광주광역시", "동구", "충장로4가"], ["광주광역시", "동구", "금남로1가"], ["광주광역시", "동구", "동명동"],
+  ["광주광역시", "서구", "치평동"], ["광주광역시", "서구", "쌍촌동"], ["광주광역시", "서구", "화정동"],
+  ["광주광역시", "광산구", "수완동"], ["광주광역시", "광산구", "월계동"], ["광주광역시", "광산구", "쌍암동"],
+  ["광주광역시", "남구", "봉선동"], ["광주광역시", "남구", "진월동"], ["광주광역시", "북구", "용봉동"],
+  ["인천광역시", "남동구", "구월동"], ["인천광역시", "부평구", "부평동"], ["인천광역시", "연수구", "송도동"],
+  ["인천광역시", "서구", "청라동"], ["대전광역시", "서구", "둔산동"], ["대전광역시", "중구", "은행동"],
+  ["대전광역시", "유성구", "봉명동"], ["울산광역시", "남구", "삼산동"], ["울산광역시", "중구", "성남동"],
+  ["세종특별자치시", "세종시", "나성동"], ["세종특별자치시", "세종시", "보람동"], ["세종특별자치시", "세종시", "도담동"],
+  ["경기도", "성남시 분당구", "정자동"], ["경기도", "성남시 분당구", "서현동"], ["경기도", "성남시 분당구", "야탑동"],
+  ["경기도", "성남시 분당구", "백현동"], ["경기도", "성남시 분당구", "삼평동"],
+  ["경기도", "수원시 팔달구", "인계동"], ["경기도", "수원시 영통구", "영통동"], ["경기도", "수원시 영통구", "이의동"],
+  ["경기도", "수원시 권선구", "권선동"], ["경기도", "수원시 권선구", "금곡동"],
+  ["경기도", "용인시 수지구", "풍덕천동"], ["경기도", "용인시 기흥구", "구갈동"],
+  ["경기도", "화성시", "오산동"], ["경기도", "화성시", "청계동"], ["경기도", "화성시", "반송동"],
+  ["경기도", "고양시 일산동구", "장항동"], ["경기도", "안양시 동안구", "호계동"], ["경기도", "부천시 원미구", "중동"],
+  ["경기도", "부천시 원미구", "상동"], ["경기도", "평택시", "비전동"], ["경기도", "하남시", "망월동"],
+  ["경기도", "안산시 단원구", "고잔동"], ["경기도", "김포시", "구래동"], ["경기도", "남양주시", "다산동"]
+];
+
+const STORE_CATEGORIES = [
+  {
+    slug: "카페",
+    title: "카페·커피전문점",
+    short: "카페",
+    permitShort: "휴게음식점·전기증설·급배수",
+    buildingUse: "제1종 또는 제2종 근린생활시설 (휴게음식점)",
+    keyChecks: [
+      "전기 용량 확인: 에스프레소 머신·제빙기·오븐·냉난방기 동시 가동 시 최소 15kW~20kW 이상 필요 (승압 가능 여부 사전 확인)",
+      "급·배수 및 그리스트랩: 싱크대·제빙기 배수 경사와 바닥 방수, 건물 하수관 연결 상태 점검",
+      "테이크아웃 동선·전면 폭: 1층 전면 유리 폭(최소 3m 이상 권장)과 외부 간판·어닝 설치 가능 여부 확인",
+      "권리금 설비 인수 목록: 머신·그라인더·제빙기·냉장고 모델명·연식·리스 잔여 여부 계약서 별지 첨부"
+    ],
+    premiumRange: "소형(8~15평) 무권리~3,000만 원 / 핵심 역세권 3,000만~1억 원대",
+    sampleRent: [3000, 200]
+  },
+  {
+    slug: "음식점",
+    title: "음식점·한식·식당",
+    short: "음식점",
+    permitShort: "일반음식점·정화조·닥트·도시가스",
+    buildingUse: "제2종 근린생활시설 (일반음식점)",
+    keyChecks: [
+      "정화조 용량 및 하수도 원인자부담금: 기존 비음식점(소매·사무실)을 음식점으로 용도변경 시 정화조 증설·부담금 발생 여부 필수 확인",
+      "주방 닥트(배기)·도시가스: 옥상까지 배기 닥트 설치 가능 여부 및 도시가스 배관 인입·용량 확인",
+      "소방 완비증명서: 영업장 면적(2층 이상 100㎡, 지하 66㎡ 이상 등) 해당 시 다중이용업소 소방시설 기준 체크",
+      "영업신고 승계 vs 신규: 기존 행정처분(영업정지 이력) 조회 후 승계 또는 폐업 후 신규 신고 결정"
+    ],
+    premiumRange: "15~30평 기준 2,000만~7,000만 원 / 핵심 먹자골목 5,000만~1.5억 원",
+    sampleRent: [5000, 300]
+  },
+  {
+    slug: "호프·주점",
+    title: "호프·이자카야·주점",
+    short: "호프·주점",
+    permitShort: "일반음식점·심야소음·닥트·소방",
+    buildingUse: "제2종 근린생활시설 (일반음식점)",
+    keyChecks: [
+      "심야 영업 및 소음 민원: 상층부 주거용(원룸·오피스텔·주택) 혼재 건물 여부와 야간 영업 민원 이력 확인",
+      "주방 배기·화구 및 가스: 숯불·튀김·구이 조리 시 냄새 민원 방지용 집진기·옥상 닥트 설치 가능 여부 확인",
+      "화장실 위치 및 청결도: 주점 업종 특성상 내부 화장실 또는 층별 전용 화장실 유무가 재방문율에 직결",
+      "권리금 보호 특약: 건물주와의 신규 임대차 미체결 시 권리금 계약 무효 및 계약금 전액 반환 조항 필수"
+    ],
+    premiumRange: "15~25평 기준 2,500만~6,000만 원 / 역세권 주점골목 4,000만~1억 원",
+    sampleRent: [4000, 250]
+  },
+  {
+    slug: "미용실·뷰티",
+    title: "미용실·네일·피부뷰티",
+    short: "미용실·뷰티",
+    permitShort: "이용·미용업 신고·급배수·온수기",
+    buildingUse: "제1종 근린생활시설 (이용원·미용원)",
+    keyChecks: [
+      "샴푸대 급·배수 및 온수 용량: 샴푸대 설치 위치의 바닥 배관·방수 상태와 대용량 전기온수기(200~300L) 전기 용량 확인",
+      "건축물대장 용도 및 위반건축물: 위반건축물 등재 시 미용업 영업신고가 반려될 수 있으므로 사전 필수 확인",
+      "1인 샵·2층 입지 전략: 예약제 네이버 플레이스 유입 비중이 높아 1층 고액 월세보다 2~3층 채광 좋은 점포가 수익성 유리",
+      "기존 인테리어·집기 승계: 거울·경대·샴푸대·세탁기 등 시설 양도 품목과 원상복구 범위 사전 합의"
+    ],
+    premiumRange: "1인 샵(8~12평) 무권리~1,500만 원 / 중형 헤어샵 2,000만~5,000만 원",
+    sampleRent: [2000, 150]
+  },
+  {
+    slug: "사무실",
+    title: "사무실·오피스",
+    short: "사무실",
+    permitShort: "업무시설·주차대수·냉난방·부가세",
+    buildingUse: "제2종 근린생활시설(사무소) 또는 업무시설",
+    keyChecks: [
+      "관리비 및 냉난방 방식: 중앙냉난방(야근·주말 가동 제한) vs 개별 시스템에어컨 여부 및 관리비 포함 항목 확인",
+      "무료 주차 및 화물 엘리베이터: 방문객·직원 무료 주차 대수, 추가 유료주차 단가, 승강기 유무 점검",
+      "사업자등록 및 전대 가능 여부: 법인 본점·지점 등록 가능 여부, 건축물대장상 근린생활시설/업무시설 확인",
+      "원상복구 범위 명시: 기존 세입자 룸 파티션·유리 가벽 승계 시 퇴실 원상복구 주체를 계약서 특약에 명확히 기재"
+    ],
+    premiumRange: "대부분 무권리(0원) / 인테리어 승계 시 500만~2,000만 원 수준",
+    sampleRent: [3000, 220]
+  },
+  {
+    slug: "무인매장",
+    title: "무인매장·편의점·아이스크림",
+    short: "무인매장",
+    permitShort: "소매점·전기용량·1층전면·24시간",
+    buildingUse: "제1종 근린생활시설 (소매점)",
+    keyChecks: [
+      "전기 용량 및 차단기: 냉동고·냉장고·키오스크·에어컨 24시간 상시 가동을 위한 전기 용량(최소 10kW 이상) 확인",
+      "주거 배후·통학로 동선: 초·중·고 통학로 및 아파트 주출입구 1층 점포가 무인매장 매출의 80%를 결정",
+      "임대인 24시간 무인 운영 동의: 야간 출입·CCTV·무인결제기 설치 및 업종 제한(동일 건물 편의점 경업 금지) 사전 확인",
+      "시설 양도양수 내역: 키오스크·냉동고·CCTV 소유권(본인 소유 vs 렌탈 약정) 및 가맹 승계 조건 확인"
+    ],
+    premiumRange: "8~15평 기준 무권리~2,000만 원 / 학군·아파트 정문 2,000만~4,500만 원",
+    sampleRent: [2000, 140]
+  },
+  {
+    slug: "학원·교습소",
+    title: "학원·교습소·스터디카페",
+    short: "학원·교습소",
+    permitShort: "교육청 등록·유해업소·소방·전용면적",
+    buildingUse: "제2종 근린생활시설(학원) 또는 교육연구시설",
+    keyChecks: [
+      "동일 건물 유해업소 확인: 노래연습장·단란주점·PC방 등 유해업소가 같은 건물에 있으면 학원 설립 등록 불가(연면적 1,650㎡ 이상 예외 확인)",
+      "건축물 용도 및 면적 기준: 바닥면적 합계 500㎡ 미만은 제2종 근린생활시설(학원), 500㎡ 이상은 교육연구시설 용도변경 필수",
+      "직통계단·소방 완비증명: 3층 이상 학원·독서실·스터디카페는 스프링클러·비상구·직통계단 등 소방 기준 사전 점검 필수",
+      "셔틀 승하차 및 학부모 대기 동선: 단지 인접 2~4층 채광·방음 상태 및 엘리베이터 혼잡도 체크"
+    ],
+    premiumRange: "20~40평 기준 무권리~3,000만 원 / 기존 원생 승계 시 3,000만~8,000만 원",
+    sampleRent: [3000, 220]
+  },
+  {
+    slug: "병원·약국",
+    title: "병의원·한의원·약국",
+    short: "병원·약국",
+    permitShort: "의료기관 개설·장애인편의·급배수·엘리베이터",
+    buildingUse: "제1종 근린생활시설 (의원·치과의원·한의원·약국)",
+    keyChecks: [
+      "건축물 용도 및 면적: 제1종 근린생활시설 등재 여부 및 의료기관 개설 허가 기준(진료실·대기실·소독실 구획) 확인",
+      "엘리베이터 및 장애인 편의시설: 고령·유아 환자 접근성, 휠체어 진입 경사로, 건물 내 화장실 위치 확인",
+      "약국 입지(담합 금지·독점): 병원과 전용 통로 금지 등 약사법 개설 기준 및 건물 내 독점 업종 특약 여부 확인",
+      "장기 임대차(5~10년) 조건: 초기 인테리어 비용이 크므로 임대차 갱신 기간·임대료 인상 상한 특약 필수"
+    ],
+    premiumRange: "병의원 무권리~5,000만 원 / 1층 메디컬 약국 5,000만~2억 원+",
+    sampleRent: [5000, 350]
+  },
+  {
+    slug: "디저트·베이커리",
+    title: "디저트·베이커리·분식",
+    short: "디저트·베이커리",
+    permitShort: "제과점·휴게음식점·삼상전기·환기",
+    buildingUse: "제1종 또는 제2종 근린생활시설 (제과점·휴게음식점)",
+    keyChecks: [
+      "삼상 전기(3상 380V) 및 용량: 데크오븐·발효기·반죽기 사용 시 3상 전기 인입 및 20kW 이상 증설 가능 여부 필수 확인",
+      "환기·후드 및 바닥 방수: 오븐 열기 배출용 후드 배관과 주방 바닥 트렌치(배수로)·방수 상태 점검",
+      "배달·포장 픽업 동선: 라이더 임시 정차 공간 및 1층 쇼케이스 노출 가시성 확인",
+      "권리금·장비 인수: 오븐·쇼케이스·발효기 정상 작동 여부 및 AS 보증 기간 사전 체크"
+    ],
+    premiumRange: "10~20평 기준 1,500만~4,500만 원 / 핵심 상권 3,000만~8,000만 원",
+    sampleRent: [3000, 180]
+  },
+  {
+    slug: "소매·판매점",
+    title: "소매점·의류·편집샵",
+    short: "소매·판매점",
+    permitShort: "제1종 근린생활시설·전면노출·창고",
+    buildingUse: "제1종 근린생활시설 (소매점)",
+    keyChecks: [
+      "1층 보행자 동선 및 전면 유리: 유동인구 주 보행면 방향과 쇼윈도 전면 폭(가시성), 계단 유무(무단차 진입 유리) 확인",
+      "재고 보관 창고 공간: 매장 내부 창고 또는 지하 별도 창고 제공 여부 및 물류 하역 동선 체크",
+      "간판·외부 진열 규정: 지자체 옥외광고물 규정 및 관리단(상가번영회) 업종 중복 제한 규약 확인",
+      "권리금 및 인테리어 인수: 조명·행거·바닥재·냉난방기 상태 확인 후 불필요 시설 철거 조건 사전 합의"
+    ],
+    premiumRange: "10~20평 기준 무권리~3,000만 원 / 핵심 로드샵 3,000만~8,000만 원",
+    sampleRent: [3000, 200]
+  }
+];
+
+function getStoreCategoryBySlug(raw) {
+  const q = clean(raw || "").replace(/\/+$/, "");
+  if (!q) return null;
+  for (const c of STORE_CATEGORIES) {
+    if (c.slug === q || c.short === q || c.title === q) return c;
+  }
+  return null;
+}
+
+function calcCommercialFee(depositMan, rentMan) {
+  const convMan = depositMan + rentMan * 100;
+  const maxFeeWon = Math.round(convMan * 10000 * 0.009);
+  const halfFeeWon = Math.round(maxFeeWon * 0.5);
+  return { convMan, maxFeeWon, halfFeeWon, saveWon: maxFeeWon - halfFeeWon };
+}
+
+function formatManWon(won) {
+  const man = Math.round(won / 10000);
+  return man.toLocaleString() + "만 원";
+}
+
+function getSidoPriority(region) {
+  if (region.includes("서울")) return 1;
+  if (region.includes("경기")) return 2;
+  if (region.includes("인천")) return 3;
+  if (region.includes("부산")) return 4;
+  if (region.includes("대구")) return 5;
+  if (region.includes("광주")) return 6;
+  if (region.includes("대전")) return 7;
+  if (region.includes("울산")) return 8;
+  if (region.includes("세종")) return 9;
+  return 20;
+}
 
 let _CACHED_BROKERS_DIR = null;
 function getCachedBrokersDirectory() {
@@ -2949,6 +3207,16 @@ async function fetchStoreLocalContext(region, city, place) {
   } catch (e) {
     console.error("STORE LOCAL CONTEXT ERR:", e && e.message ? e.message : e);
   }
+
+  const existing = new Set(result.cityNeighborDongs.map(function(n) { return n.place; }));
+  for (const m of MAJOR_COMMERCIAL_DISTRICTS) {
+    if (m[0] === region && m[1] === city && m[2] !== place && !existing.has(m[2])) {
+      result.cityNeighborDongs.unshift({ place: m[2], count: 0, households: 0 });
+      existing.add(m[2]);
+    }
+  }
+  result.cityNeighborDongs = result.cityNeighborDongs.slice(0, 18);
+
   return result;
 }
 
@@ -2960,6 +3228,8 @@ async function handleStorePage(req, res) {
     const region = clean(req.query.region || "");
     const city = clean(req.query.city || "");
     const place = clean(req.query.place || "");
+    const rawCat = clean(req.query.category || "");
+    const cat = rawCat ? getStoreCategoryBySlug(rawCat) : null;
 
     const VALID_SIDO = [
       "서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종",
@@ -2969,55 +3239,44 @@ async function handleStorePage(req, res) {
     if (!region || !city || !place || !VALID_SIDO.some(s => region.includes(s))) {
       return res.status(404).send("존재하지 않는 상가·점포 지역입니다.");
     }
+    if (rawCat && !cat) {
+      return res.status(404).send("존재하지 않는 상가 업종입니다.");
+    }
 
     const regionShort = region.replace(/특별자치도|특별자치시|특별시|광역시/g, "");
     const location = [region, city, place].filter(Boolean).join(" ");
     const shortLocation = [regionShort, city, place].filter(Boolean).join(" ");
-    const canonical =
-      SITE_ORIGIN +
-      "/store-search/" +
-      [region, city, place].map(pathEncode).join("/");
+    const baseStoreUrl = SITE_ORIGIN + "/store-search/" + [region, city, place].map(pathEncode).join("/");
+    const canonical = cat
+      ? baseStoreUrl + "/" + pathEncode(cat.slug)
+      : baseStoreUrl;
 
-    // 1) Fetch real per-dong residential catchment & neighbor dongs
     const localCtx = await fetchStoreLocalContext(region, city, place);
     const aptCount = localCtx.dongApts.length;
     const totalHouseholds = localCtx.totalHouseholds;
     const estPopulation = Math.round(totalHouseholds * 2.3);
 
-    // 2) Lookup real per-dong brokers from cached directory
     const bDir = getCachedBrokersDirectory();
     const rawBrokers = bDir[place] || bDir[place.replace(/동$/, "") + "동"] || [];
     const brokerTotal = Array.isArray(rawBrokers) ? rawBrokers.length : 0;
-    const mobileBrokerCount = Array.isArray(rawBrokers)
-      ? rawBrokers.filter(function(b) { return Array.isArray(b) && Number(b[2]) === 1; }).length
-      : 0;
     const sampleBrokerNames = Array.isArray(rawBrokers)
-      ? rawBrokers
-          .map(function(b) { return Array.isArray(b) ? clean(b[0]) : ""; })
-          .filter(Boolean)
-          .slice(0, 24)
+      ? rawBrokers.map(function(b) { return Array.isArray(b) ? clean(b[0]) : ""; }).filter(Boolean).slice(0, 20)
       : [];
 
-    // 3) Derive real commercial district profile based on hard numbers
     let zoneType = "";
     let zoneStrategy = "";
-    let recCategories = [];
     if (totalHouseholds >= 5000) {
       zoneType = "대규모 배후주거 밀집 상권";
-      zoneStrategy = place + " 일대는 공동주택 " + aptCount.toLocaleString() + "개 단지, 총 " + totalHouseholds.toLocaleString() + "세대(추정 배후인구 약 " + estPopulation.toLocaleString() + "명)가 고정 소비층을 형성하는 대형 주거밀집 상권입니다. 평일 저녁과 주말 가족 단위 수요가 안정적이어서 단지 주출입구·학원가 인접 1층·2층 점포의 공실 리스크가 상대적으로 낮습니다.";
-      recCategories = ["학원·교습소·스터디카페", "병의원·약국·생활의료", "디저트 카페·베이커리", "가족 외식·배달 전문점", "무인판매·생활편의 업종"];
+      zoneStrategy = place + " 일대는 공동주택 " + aptCount.toLocaleString() + "개 단지, 총 " + totalHouseholds.toLocaleString() + "세대(추정 배후인구 약 " + estPopulation.toLocaleString() + "명)가 고정 소비층을 형성하는 대형 주거밀집 상권입니다. 평일 저녁과 주말 가족 단위 수요가 안정적이어서 단지 주출입구·학원가 인접 1~2층 점포의 공실 리스크가 낮습니다.";
     } else if (totalHouseholds >= 1500) {
       zoneType = "중형 아파트 배후 근린상권";
-      zoneStrategy = place + " 상권은 반경 내 아파트 " + aptCount.toLocaleString() + "개 단지(" + totalHouseholds.toLocaleString() + "세대, 추정 거주인구 약 " + estPopulation.toLocaleString() + "명)를 기반으로 일상 소비가 꾸준히 발생하는 근린형 상권입니다. 보증금·임대료 대비 단골 회전율이 높은 생활밀착 업종과 테이크아웃·배달 복합 점포에 유리합니다.";
-      recCategories = ["동네 카페·테이크아웃 커피", "치킨·분식·배달 외식업", "헤어샵·네일·뷰티 업종", "편의점·반찬·식자재 매장", "세탁소·생활수리 서비스"];
+      zoneStrategy = place + " 상권은 반경 내 아파트 " + aptCount.toLocaleString() + "개 단지(" + totalHouseholds.toLocaleString() + "세대, 추정 거주인구 약 " + estPopulation.toLocaleString() + "명)를 기반으로 일상 소비가 꾸준히 발생하는 근린형 상권입니다. 보증금·임대료 대비 단골 회전율이 높은 생활밀착 업종과 배달·포장 복합 점포에 유리합니다.";
     } else if (totalHouseholds > 0) {
-      zoneType = "소규모 주거·대로변 혼합 상권";
-      zoneStrategy = place + " 일대는 확인된 배후 아파트 " + aptCount.toLocaleString() + "개 단지(" + totalHouseholds.toLocaleString() + "세대, 추정 약 " + estPopulation.toLocaleString() + "명)와 인근 빌라·단독주택·대로변 유동인구가 결합된 혼합 상권입니다. 권리금 부담이 적은 1층 소형 평수나 목적성 방문 업종으로 초기 투자비를 낮추는 전략이 효과적입니다.";
-      recCategories = ["소자본 1인 카페·공방", "예약제 미용·피부·필라테스", "특화 맛집·주점·포장 전문", "사무실·공유오피스·창고형 매장"];
+      zoneType = "주거·대로변 혼합 상권";
+      zoneStrategy = place + " 일대는 확인된 배후 아파트 " + aptCount.toLocaleString() + "개 단지(" + totalHouseholds.toLocaleString() + "세대, 추정 약 " + estPopulation.toLocaleString() + "명)와 인근 빌라·대로변 유동인구가 결합된 혼합 상권입니다. 권리금 부담이 적은 1층 소형 평수나 예약제 목적 방문 업종으로 초기 투자비를 낮추는 전략이 효과적입니다.";
     } else {
-      zoneType = "도심 상업·업무·역세권 중심 상권";
-      zoneStrategy = place + " 지역은 대규모 아파트 단지보다 업무시설·상업빌딩·유동인구 비중이 높은 도심 상업형 상권입니다. 점심시간 직장인 수요와 퇴근 후 회식·약속 수요, 주말 방문객 동선을 반경 300m 상권분석 지도에서 업종별로 정밀 비교한 뒤 입지를 선정하는 것이 핵심입니다.";
-      recCategories = ["점심 회전율 높은 한식·분식", "오피스 테이크아웃 저가·스페셜티 카페", "저녁 주점·이자카야·고기집", "쇼룸·무인매장·서비스 업종"];
+      zoneType = "도심 상업·업무·역세권 핵심 상권";
+      zoneStrategy = place + " 지역은 아파트 단지보다 업무빌딩·상업시설·역세권 유동인구 비중이 압도적으로 높은 도심 핵심 상권입니다. 점심시간 직장인 수요와 퇴근 후 회식·약속, 주말 방문객 동선이 집중되어 1층 로드샵·권리금 양도양수 거래가 매우 활발합니다.";
     }
 
     const largestApt = localCtx.dongApts.length > 0 ? localCtx.dongApts[0] : null;
@@ -3025,40 +3284,84 @@ async function handleStorePage(req, res) {
       ? clean(largestApt["단지명"]) + " (" + (Number(largestApt["세대수"]) || 0).toLocaleString() + "세대)"
       : "";
 
-    // 4) Concise high-CTR SEO title (~32-38 chars) aligned 100% with H1 & body
-    const title = shortLocation + " 상가 상권분석 · 임대 복비 50% 절감 | 안심딜";
+    const sampleDep = cat ? cat.sampleRent[0] : 3000;
+    const sampleRent = cat ? cat.sampleRent[1] : 200;
+    const sampleFee = calcCommercialFee(sampleDep, sampleRent);
 
-    const descParts = [shortLocation + " 상가·점포 " + zoneType + " 분석."];
-    if (totalHouseholds > 0) {
-      descParts.push("배후 아파트 " + aptCount + "개 단지(" + totalHouseholds.toLocaleString() + "세대, 추정인구 " + estPopulation.toLocaleString() + "명)");
-    }
-    if (brokerTotal > 0) {
-      descParts.push("지역 공인중개사 " + brokerTotal.toLocaleString() + "곳 현황");
-    }
-    descParts.push("반경 300m 상권지도·상가 복비 50% 절감·권리금 및 전기·수도·가스 일할 정산 가이드를 확인하세요.");
-    const description = descParts.join(" ");
+    const title = cat
+      ? shortLocation + " " + cat.short + " 상가 임대·월세·권리금 직거래 | 복비 50% 반값 - 안심딜"
+      : shortLocation + " 상가 임대·월세·점포 직거래 | 복비 50% 반값 - 안심딜";
 
-    const h1Text = totalHouseholds > 0
-      ? location + " 상가 상권분석 (배후 " + totalHouseholds.toLocaleString() + "세대 · 복비 50% 절감)"
-      : location + " 상가 상권분석 · 임대 복비 50% 절감";
+    const description = cat
+      ? shortLocation + " " + cat.title + " 상가 임대·권리금 양도양수! 보증금 " + sampleDep.toLocaleString() + "만/월세 " + sampleRent + "만 기준 법정 복비 " + formatManWon(sampleFee.maxFeeWon) + " → 안심딜 50% 반값(" + formatManWon(sampleFee.halfFeeWon) + ", " + formatManWon(sampleFee.saveWon) + " 절약). " + cat.permitShort + " 인허가 체크리스트와 건물주 동의·권리금 보호 안전계약을 확인하세요."
+      : shortLocation + " 상가·점포 임대·월세·직거래 매칭! 보증금 3천/월세 200 기준 복비 " + formatManWon(sampleFee.maxFeeWon) + " → 50% 반값(" + formatManWon(sampleFee.saveWon) + " 즉시 절약). " + (totalHouseholds > 0 ? "배후 " + totalHouseholds.toLocaleString() + "세대 " : "도심 핵심 ") + "상권 분석·권리금 보호 특약·건물주 협상까지 안심딜에서 확인하세요.";
+
+    const h1Text = cat
+      ? location + " " + cat.title + " 상가 임대 · 권리금 직거래 (복비 50% 반값)"
+      : location + " 상가 임대 · 월세 · 점포 직거래 (복비 50% 반값)";
 
     const encodedPath = [region, city, place].map(pathEncode).join("/");
-    const brokerListUrl = "/broker-search/" + encodedPath;
 
-    // 5) Same-region hubs only (no 249 identical national link spam!)
-    const sameRegionHubs = NATIONAL_SIGUNGU_HUBS.filter(function(h) {
+    const feeTiers = [
+      { label: "소형 1인 점포 (8~12평)", dep: 2000, rent: 120 },
+      { label: "표준 근린 상가 (12~18평)", dep: 3000, rent: 200 },
+      { label: "역세권 1층 로드샵 (15~25평)", dep: 5000, rent: 300 },
+      { label: "중대형 음식점·학원 (25~40평)", dep: 7000, rent: 450 },
+      { label: "핵심 상권 대형 점포 (40평+)", dep: 10000, rent: 650 }
+    ];
+    const feeRowsHtml = feeTiers.map(function(t) {
+      const f = calcCommercialFee(t.dep, t.rent);
+      return (
+        "<tr>" +
+          "<td><strong>" + html(t.label) + "</strong><div class=\"sub-addr\">보증금 " + t.dep.toLocaleString() + "만 / 월세 " + t.rent + "만 (환산 " + (f.convMan / 10000).toFixed(1) + "억)</div></td>" +
+          "<td class=\"num\">" + formatManWon(f.maxFeeWon) + "</td>" +
+          "<td class=\"num\" style=\"color:#0f766e;\">" + formatManWon(f.halfFeeWon) + "</td>" +
+          "<td class=\"num\" style=\"color:#dc2626;\">-" + formatManWon(f.saveWon) + "</td>" +
+        "</tr>"
+      );
+    }).join("");
+
+    const categoryLinksHtml = STORE_CATEGORIES.map(function(c) {
+      const active = cat && cat.slug === c.slug;
+      const cu = "/store-search/" + encodedPath + "/" + pathEncode(c.slug);
+      return '<a class="hub-chip' + (active ? ' active-chip' : '') + '" href="' + cu + '">' + html(place + " " + c.short + " 상가") + "</a>";
+    }).join("");
+
+    const neighborLinksHtml = localCtx.cityNeighborDongs.map(function(n) {
+      const baseN = "/store-search/" + [region, city, n.place].map(pathEncode).join("/");
+      const nu = cat ? baseN + "/" + pathEncode(cat.slug) : baseN;
+      const label = cat
+        ? city + " " + n.place + " " + cat.short + " 상가"
+        : city + " " + n.place + " 상가" + (n.households > 0 ? " (" + n.households.toLocaleString() + "세대)" : "");
+      return '<a class="hub-chip" href="' + nu + '">' + html(label) + "</a>";
+    }).join("");
+
+    const sameRegionMajors = MAJOR_COMMERCIAL_DISTRICTS.filter(function(h) {
       return h[0] === region && !(h[1] === city && h[2] === place);
-    }).slice(0, 18);
+    }).slice(0, 16);
+    const sameRegionHubs = sameRegionMajors.length >= 6
+      ? sameRegionMajors
+      : NATIONAL_SIGUNGU_HUBS.filter(function(h) {
+          return h[0] === region && !(h[1] === city && h[2] === place);
+        }).slice(0, 16);
 
-    // 6) Structured data: BreadcrumbList + local-data FAQPage
+    const regionHubLinksHtml = sameRegionHubs.map(function(h) {
+      const baseS = "/store-search/" + [h[0], h[1], h[2]].map(pathEncode).join("/");
+      const su = cat ? baseS + "/" + pathEncode(cat.slug) : baseS;
+      return '<a class="hub-chip" href="' + su + '">' + html(h[1] + " " + h[2] + (cat ? " " + cat.short : "") + " 상가") + "</a>";
+    }).join("");
+
+    const breadcrumbItems = [
+      { "@type": "ListItem", position: 1, name: "안심딜 홈", item: "https://www.ansimdeal.com/" },
+      { "@type": "ListItem", position: 2, name: shortLocation + " 상가 임대", item: baseStoreUrl }
+    ];
+    if (cat) {
+      breadcrumbItems.push({ "@type": "ListItem", position: 3, name: place + " " + cat.short + " 상가", item: canonical });
+    }
     const breadcrumbSchema = {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "안심딜 홈", item: "https://www.ansimdeal.com/" },
-        { "@type": "ListItem", position: 2, name: regionShort + " 상가 상권분석", item: "https://www.ansimdeal.com/tools-center" },
-        { "@type": "ListItem", position: 3, name: shortLocation + " 상가", item: canonical }
-      ]
+      itemListElement: breadcrumbItems
     };
 
     const faqSchema = {
@@ -3067,35 +3370,32 @@ async function handleStorePage(req, res) {
       mainEntity: [
         {
           "@type": "Question",
-          name: shortLocation + " 상권의 배후 세대수와 상권 특성은 어떤가요?",
+          name: shortLocation + (cat ? " " + cat.short : "") + " 상가 임대·양도양수 시 복비를 얼마나 아낄 수 있나요?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: totalHouseholds > 0
-              ? shortLocation + " 일대는 " + zoneType + "으로, 확인된 배후 아파트 " + aptCount + "개 단지 총 " + totalHouseholds.toLocaleString() + "세대(추정 배후인구 약 " + estPopulation.toLocaleString() + "명)가 분포합니다." + (largestAptText ? " 대표 배후단지는 " + largestAptText + "입니다." : "")
-              : shortLocation + " 일대는 " + zoneType + "으로 분류되며, 안심딜 반경 300m 상권분석 지도에서 업종별 점포 분포와 유동인구 흐름을 무료로 확인할 수 있습니다."
+            text: "상가 임대차 법정 중개보수 상한은 환산보증금의 0.9%입니다. 보증금 " + sampleDep.toLocaleString() + "만 원·월세 " + sampleRent + "만 원 기준 법정 상한은 " + formatManWon(sampleFee.maxFeeWon) + "이지만, 안심딜 50% 반값 정찰제를 이용하면 " + formatManWon(sampleFee.halfFeeWon) + "으로 " + formatManWon(sampleFee.saveWon) + "을 즉시 절약할 수 있습니다."
           }
         },
         {
           "@type": "Question",
-          name: shortLocation + " 상가 임대·양도양수 시 중개수수료(복비)를 50% 아낄 수 있나요?",
+          name: shortLocation + (cat ? " " + cat.title : " 점포") + " 계약 시 권리금 사기를 막으려면 무엇을 확인해야 하나요?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "안심딜(ansimdeal.com)에 희망 상가 조건(보증금·월세·업종)을 등록하면 " + (brokerTotal > 0 ? place + " 일대 공인중개사 " + brokerTotal + "곳을 포함한 " : "") + "지역 협력 중개사가 협의 요율(최대 50% 절감)로 맞춤 상가 매물을 제안합니다."
+            text: "반드시 권리금 본계약 전에 건물주(임대인)의 신규 임대차 동의와 보증금·월세 조건을 확정해야 하며, '임대인과 신규 임대차 미체결 시 권리금 계약 무효 및 계약금 전액 반환' 특약을 넣어야 합니다." + (cat ? " 특히 " + cat.title + " 업종은 " + cat.permitShort + " 요건을 건축물대장으로 사전 검증해야 합니다." : "")
           }
         },
         {
           "@type": "Question",
-          name: shortLocation + " 점포 인수인계 시 권리금 특약과 전기·수도·가스 정산은 어떻게 하나요?",
+          name: shortLocation + " 직거래 상가 매물은 어떻게 안전하게 계약하나요?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "권리금 계약서에 '임대인과의 신규 임대차계약 미체결 시 무효 및 계약금 전액 반환' 특약을 반드시 넣고, 잔금 당일 계량기 지침을 촬영해 한전(123)·수도사업소·도시가스에 일할 정산을 신청하세요. 안심딜 공과금 계산기에서 예상 정산액을 즉시 산출할 수 있습니다."
+            text: "안심딜에 희망 지역·업종·예산 3칸만 남기면 검증된 직거래·점포 매물을 매칭해 드리며, 정식 개업공인중개사가 등기부·건축물대장 확인, 건물주 협의, 권리금 보호 특약, 전자계약까지 복비 50% 정찰제로 책임 처리합니다."
           }
         }
       ]
     };
 
-    // Build real apartment catchment table rows
-    const aptRowsHtml = localCtx.dongApts.slice(0, 15).map(function(a) {
+    const aptRowsHtml = localCtx.dongApts.slice(0, 12).map(function(a) {
       const name = clean(a["단지명"]) || "-";
       const hh = Number(a["세대수"]) || 0;
       const bld = Number(a["동수"]) || 0;
@@ -3113,27 +3413,15 @@ async function handleStorePage(req, res) {
       );
     }).join("");
 
-    // Build real local broker chips
     const brokerChipsHtml = sampleBrokerNames.map(function(name) {
       return '<span class="chip">' + html(name) + "</span>";
     }).join("");
 
-    // Build same-city neighbor dong links
-    const neighborLinksHtml = localCtx.cityNeighborDongs.map(function(n) {
-      const nu = "/store-search/" + [region, city, n.place].map(pathEncode).join("/");
-      const sub = n.households > 0 ? " (" + n.households.toLocaleString() + "세대)" : "";
-      return '<a class="hub-chip" href="' + nu + '">' + html(city + " " + n.place + " 상가" + sub) + "</a>";
-    }).join("");
-
-    // Build same-region city hub links
-    const regionHubLinksHtml = sameRegionHubs.map(function(h) {
-      const su = "/store-search/" + [h[0], h[1], h[2]].map(pathEncode).join("/");
-      return '<a class="hub-chip" href="' + su + '">' + html(h[1] + " " + h[2] + " 상가") + "</a>";
-    }).join("");
-
     const yearRangeText = (localCtx.oldestYear > 0 && localCtx.newestYear > 0)
       ? (localCtx.oldestYear === localCtx.newestYear ? localCtx.newestYear + "년" : localCtx.oldestYear + "~" + localCtx.newestYear + "년")
-      : "집계 중";
+      : "도심 상업지";
+
+    const requestUrl = "https://www.ansimdeal.com/request?sido=" + encodeURIComponent(region) + "&sigungu=" + encodeURIComponent(city) + "&dong=" + encodeURIComponent(place) + (cat ? "&category=" + encodeURIComponent(cat.title) : "");
 
     return res.status(200).send(`<!DOCTYPE html>
 <html lang="ko">
@@ -3154,11 +3442,12 @@ async function handleStorePage(req, res) {
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f7fa;color:#172b3d;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Segoe UI","Noto Sans KR",Arial,sans-serif}
-.wrap{max-width:820px;margin:0 auto;padding:18px 14px 56px}
+.wrap{max-width:840px;margin:0 auto;padding:18px 14px 60px}
 .breadcrumb{font-size:12.5px;color:#64748b;margin-bottom:12px}
 .breadcrumb a{color:#0f766e;text-decoration:none;font-weight:700}
 .card{background:#fff;border-radius:16px;padding:22px 20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(15,23,42,.06);border:1px solid #e2e8f0}
 .badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#ccfbf1;color:#0f766e;font-size:12px;font-weight:800;margin-bottom:8px}
+.badge-hot{display:inline-block;padding:4px 10px;border-radius:999px;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:800;margin-left:6px}
 h1{margin:0 0 10px;font-size:23px;line-height:1.38;color:#0f172a;letter-spacing:-0.4px}
 h2{margin:0 0 10px;font-size:18px;color:#0f172a;letter-spacing:-0.3px}
 p,li{line-height:1.72;color:#334155;font-size:14.5px;margin:0 0 8px}
@@ -3167,8 +3456,18 @@ ul{padding-left:20px;margin:8px 0}
 @media(max-width:640px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
 .kpi{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 10px;text-align:center}
 .kpi .k-label{font-size:11.5px;color:#64748b;font-weight:700}
-.kpi .k-val{font-size:17px;font-weight:900;color:#0f766e;margin-top:4px}
-.cta{display:block;margin-top:14px;padding:14px;border-radius:12px;background:#0f766e;color:#fff;text-align:center;text-decoration:none;font-weight:900;font-size:15px}
+.kpi .k-val{font-size:16.5px;font-weight:900;color:#0f766e;margin-top:4px}
+.calc-box{background:linear-gradient(135deg,#f0fdfa 0%,#ecfeff 100%);border:2px solid #14b8a6;border-radius:14px;padding:16px;margin-top:14px}
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+@media(max-width:520px){.calc-grid{grid-template-columns:1fr}}
+.calc-field label{display:block;font-size:12px;font-weight:800;color:#0f766e;margin-bottom:4px}
+.calc-field input{width:100%;padding:10px 12px;border:1.5px solid #99f6e4;border-radius:10px;font-size:15px;font-weight:800;color:#0f172a;background:#fff}
+.calc-result{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;text-align:center}
+.calc-res-item{background:#fff;border-radius:10px;padding:10px 6px;border:1px solid #cbd5e1}
+.calc-res-item small{display:block;font-size:11px;color:#64748b;font-weight:700}
+.calc-res-item strong{display:block;font-size:16px;font-weight:900;margin-top:3px}
+.cta{display:block;margin-top:12px;padding:15px;border-radius:12px;background:#0f766e;color:#fff;text-align:center;text-decoration:none;font-weight:900;font-size:15.5px;box-shadow:0 6px 16px rgba(15,118,110,.25)}
+.cta:hover{background:#0d9488}
 .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .btn-sub{display:block;padding:12px 10px;border-radius:12px;color:#fff;text-align:center;text-decoration:none;font-weight:800;font-size:13.5px}
 .box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-top:10px}
@@ -3180,9 +3479,8 @@ td.num{text-align:right;white-space:nowrap;font-weight:700;color:#0f172a}
 .sub-addr{font-size:11.5px;color:#64748b;margin-top:2px;font-weight:400}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{display:inline-block;padding:5px 10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12.5px;color:#1e293b;font-weight:600}
-.cat-chip{display:inline-block;padding:6px 11px;border-radius:999px;background:#f0fdfa;border:1px solid #99f6e4;font-size:12.5px;color:#0f766e;font-weight:800}
-.hub-chip{display:inline-block;padding:6px 10px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;color:#0f766e;font-size:12.5px;font-weight:700;text-decoration:none}
-.hub-chip:hover{background:#f0fdfa;border-color:#14b8a6}
+.hub-chip{display:inline-block;padding:6px 11px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;color:#0f766e;font-size:12.5px;font-weight:700;text-decoration:none}
+.hub-chip:hover,.hub-chip.active-chip{background:#0f766e;color:#fff;border-color:#0f766e}
 .cross-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;margin-top:12px}
 .cross-link{display:block;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;font-size:13px;font-weight:800;text-decoration:none;text-align:center}
 .cross-link:hover{background:#f0fdfa;border-color:#5eead4;color:#0f766e}
@@ -3192,52 +3490,104 @@ td.num{text-align:right;white-space:nowrap;font-weight:700;color:#0f172a}
 <main class="wrap">
 <nav class="breadcrumb" aria-label="현재 위치">
   <a href="https://www.ansimdeal.com/">안심딜 홈</a> &gt;
-  <a href="https://www.ansimdeal.com/tools-center">${html(regionShort)} 상권분석</a> &gt;
-  <strong>${html(shortLocation)} 상가</strong>
+  ${cat ? `<a href="${html(baseStoreUrl)}">${html(shortLocation)} 상가 임대</a> &gt; <strong>${html(cat.short)} 상가</strong>` : `<strong>${html(shortLocation)} 상가 임대·직거래</strong>`}
 </nav>
 
 <section class="card">
   <span class="badge">${html(zoneType)}</span>
+  <span class="badge-hot">양쪽 50% 반값 정찰제</span>
   <h1>${html(h1Text)}</h1>
-  <p>${html(zoneStrategy)}</p>
+  <p>${html(zoneStrategy)}${cat ? " 특히 <strong>" + html(place + " " + cat.title) + "</strong> 창업·양도양수 시 <strong>" + html(cat.permitShort) + "</strong> 사전 점검과 건물주 신규 임대차 동의 확보가 필수입니다." : ""}</p>
+  <p style="background:#f8fafc;border-left:4px solid #0f766e;padding:10px 12px;border-radius:8px;font-size:13.5px;"><strong>직거래 매물 역매칭 안내:</strong> 희망 조건 3칸만 남기시면 ${html(place)} 직거래 점포·상가 풀에서 조건에 맞는 실매물을 추려 <strong>복비 50% 반값 정찰제(계약 불발 시 0원)</strong>로 안전하게 연결해 드립니다.</p>
+
   <div class="kpi-grid">
     <div class="kpi">
       <div class="k-label">배후 아파트 단지</div>
-      <div class="k-val">${aptCount > 0 ? aptCount.toLocaleString() + "개" : "상업지구"}</div>
+      <div class="k-val">${aptCount > 0 ? aptCount.toLocaleString() + "개" : "도심상업지"}</div>
     </div>
     <div class="kpi">
       <div class="k-label">배후 주거 세대수</div>
-      <div class="k-val">${totalHouseholds > 0 ? totalHouseholds.toLocaleString() + "세대" : "유동중심"}</div>
+      <div class="k-val">${totalHouseholds > 0 ? totalHouseholds.toLocaleString() + "세대" : "유동인구중심"}</div>
     </div>
     <div class="kpi">
-      <div class="k-label">추정 배후 거주인구</div>
-      <div class="k-val">${estPopulation > 0 ? "약 " + estPopulation.toLocaleString() + "명" : "도심상권"}</div>
+      <div class="k-label">상가 법정 복비 상한</div>
+      <div class="k-val">0.9% → 0.45%</div>
     </div>
     <div class="kpi">
-      <div class="k-label">${html(place)} 등록 중개사</div>
-      <div class="k-val">${brokerTotal > 0 ? brokerTotal.toLocaleString() + "곳" : "협의매칭"}</div>
+      <div class="k-label">예상 복비 절감액</div>
+      <div class="k-val" style="color:#dc2626;">-${formatManWon(sampleFee.saveWon)}</div>
     </div>
   </div>
-  <a class="cta" href="https://www.ansimdeal.com/request">
-    ${html(place)} 상가·점포 임차 조건 등록하고 복비 50% 절감 매칭 받기
-  </a>
+
+  <div class="calc-box">
+    <div style="font-size:15px;font-weight:900;color:#0f172a;">🧮 ${html(place)}${cat ? " " + html(cat.short) : ""} 상가 복비 50% 절감액 즉시 계산기</div>
+    <div class="calc-grid">
+      <div class="calc-field">
+        <label for="calcDep">보증금 (만 원)</label>
+        <input id="calcDep" type="number" value="${sampleDep}" min="0" step="500">
+      </div>
+      <div class="calc-field">
+        <label for="calcRent">월세 (만 원)</label>
+        <input id="calcRent" type="number" value="${sampleRent}" min="0" step="10">
+      </div>
+    </div>
+    <div class="calc-result">
+      <div class="calc-res-item"><small>일반 부동산(0.9%)</small><strong id="resMax">${formatManWon(sampleFee.maxFeeWon)}</strong></div>
+      <div class="calc-res-item"><small>안심딜 50% 반값</small><strong id="resHalf" style="color:#0f766e;">${formatManWon(sampleFee.halfFeeWon)}</strong></div>
+      <div class="calc-res-item"><small>즉시 아끼는 돈</small><strong id="resSave" style="color:#dc2626;">-${formatManWon(sampleFee.saveWon)}</strong></div>
+    </div>
+    <a id="ctaBtn" class="cta" href="${html(requestUrl)}">
+      ${formatManWon(sampleFee.saveWon)} 아끼고 ${html(place)}${cat ? " " + html(cat.short) : ""} 직거래 매물 무료 추천받기
+    </a>
+  </div>
+
   <div class="btn-row">
-    <a class="btn-sub" href="https://www.ansimdeal.com/" style="background:#1e293b;">${html(place)} 300m 상권분석 지도 보기</a>
+    <a class="btn-sub" href="https://www.ansimdeal.com/" style="background:#1e293b;">${html(place)} 300m 상권분석 지도</a>
     <a class="btn-sub" href="https://www.ansimdeal.com/tools-center?tab=utility" style="background:#1d4ed8;">전기·수도·가스 일할 계산기</a>
   </div>
 </section>
 
+${cat ? `<section class="card">
+  <h2>1. ${html(shortLocation)} ${html(cat.title)} 창업·인수 필수 체크리스트</h2>
+  <p><strong>적합 건축물 용도:</strong> ${html(cat.buildingUse)}<br><strong>권리금 형성 구간 참고:</strong> ${html(cat.premiumRange)}</p>
+  <div class="box">
+    <ul>
+      ${cat.keyChecks.map(function(k) { return "<li>" + html(k) + "</li>"; }).join("")}
+    </ul>
+  </div>
+</section>` : ""}
+
 <section class="card">
-  <h2>1. ${html(shortLocation)} 상권 추천 업종 및 입지 포인트</h2>
-  <p>${html(shortLocation)} 상가 임대·양도양수 검토 시 배후 소비층 규모(${totalHouseholds > 0 ? totalHouseholds.toLocaleString() + "세대, 준공연도 " + yearRangeText : "도심 유동인구 중심"})를 고려한 적합 업종군입니다.</p>
+  <h2>${cat ? "2" : "1"}. ${html(shortLocation)} 상가 임대차 조건별 복비 50% 절감 비교표</h2>
+  <p>상가·점포 임대차 중개보수는 <strong>환산보증금(보증금 + 월세 × 100) × 법정 상한 0.9%</strong> 이내에서 협의합니다. 안심딜은 매도·매수 양쪽 모두 <strong>50% 반값 단일 정찰제(계약 불발 시 0원)</strong>로 정식 개업공인중개사가 안전하게 계약합니다.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>점포 규모 / 임대 조건</th>
+          <th style="text-align:right;">법정 상한(0.9%)</th>
+          <th style="text-align:right;">안심딜 50%</th>
+          <th style="text-align:right;">절감액</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${feeRowsHtml}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>${cat ? "3" : "2"}. ${html(place)} 업종별 상가 임대 · 권리금 바로가기 (10대 업종)</h2>
+  <p>${html(shortLocation)}에서 창업을 준비하시는 업종을 선택하면 업종별 인허가·권리금·복비 절감 가이드를 바로 확인하실 수 있습니다.</p>
   <div class="chips">
-    ${recCategories.map(function(c) { return '<span class="cat-chip">' + html(c) + "</span>"; }).join("")}
+    ${categoryLinksHtml}
   </div>
 </section>
 
 ${aptCount > 0 ? `<section class="card">
-  <h2>2. ${html(shortLocation)} 실제 배후 아파트 단지 현황 (상위 ${Math.min(aptCount, 15)}개)</h2>
-  <p>${html(place)} 상가 반경 배후 수요를 구성하는 실제 공동주택 단지 데이터입니다.${largestAptText ? " 가장 규모가 큰 배후단지는 <strong>" + html(largestAptText) + "</strong>입니다." : ""}</p>
+  <h2>${cat ? "4" : "3"}. ${html(shortLocation)} 배후 아파트 단지 현황 (상위 ${Math.min(aptCount, 12)}개 · ${yearRangeText})</h2>
+  <p>${html(place)} 상가 배후 고정 수요를 형성하는 공동주택 데이터입니다.${largestAptText ? " 대표 배후단지는 <strong>" + html(largestAptText) + "</strong>입니다." : ""}</p>
   <div class="tbl-wrap">
     <table>
       <thead>
@@ -3255,48 +3605,64 @@ ${aptCount > 0 ? `<section class="card">
   </div>
 </section>` : ""}
 
-${brokerTotal > 0 ? `<section class="card">
-  <h2>${aptCount > 0 ? "3" : "2"}. ${html(shortLocation)} 개업 공인중개사 현황 (${brokerTotal.toLocaleString()}곳)</h2>
-  <p>${html(place)} 일대에 등록된 개업 공인중개사사무소는 총 <strong>${brokerTotal.toLocaleString()}곳</strong>이며, 이 중 모바일 직통 매칭 가능 업소는 <strong>${mobileBrokerCount.toLocaleString()}곳</strong>입니다. 안심딜에 희망 점포 조건을 등록하면 협력 중개사가 조건에 맞는 상가 매물을 제안합니다.</p>
-  <div class="chips">
-    ${brokerChipsHtml}
-  </div>
-  <div style="margin-top:12px;">
-    <a class="cross-link" href="${html(brokerListUrl)}">${html(place)} 전체 공인중개사 매물등록방 보기</a>
-  </div>
-</section>` : ""}
-
 <section class="card">
-  <h2>${(aptCount > 0 ? 3 : 2) + (brokerTotal > 0 ? 1 : 0)}. ${html(place)} 상가 계약 체크리스트 (권리금 특약 · 공과금 정산)</h2>
+  <h2>${html(place)} 상가·점포 권리금 보호 & 안전 계약 4대 필수 절차</h2>
   <div class="box">
     <ul>
-      <li><strong>권리금 보호 필수 특약:</strong> "임대인(건물주)과 신규 상가임대차계약이 체결되지 않을 경우 본 권리금 계약은 무효로 하며, 양도인은 계약금 전액을 즉시 반환한다."</li>
-      <li><strong>행정처분·위반건축물 확인:</strong> 영업신고 가능 업종 여부, 정화조 용량, 위반건축물 등재 여부를 건축물대장으로 반드시 확인하세요.</li>
-      <li><strong>잔금일 공과금 일할 정산:</strong> 당일 계량기 지침을 촬영해 한전(123), 관할 수도사업소, 도시가스 고객센터에 검침 수치를 전달하면 즉시 일할 완납이 가능합니다.</li>
+      <li><strong>① 건물주 신규 임대차 사전 확정:</strong> 권리금 본계약 전 반드시 임대인(건물주)의 신규 임차인 수용 의사, 보증금·월세 조건, 업종 허용 여부를 사전 확인합니다.</li>
+      <li><strong>② 권리금 보호 필수 특약:</strong> "임대인과 신규 상가임대차계약이 체결되지 않을 경우 본 권리금 계약은 무효로 하며, 양도인은 계약금 전액을 즉시 반환한다."</li>
+      <li><strong>③ 등기·건축물대장·인허가 점검:</strong> 선순위 근저당·신탁 여부, 위반건축물 등재 여부, 영업신고 가능 용도(${cat ? html(cat.buildingUse) : "근린생활시설"})를 사전 검증합니다.</li>
+      <li><strong>④ 잔금일 공과금 일할 정산:</strong> 당일 계량기 지침을 촬영해 한전(123)·수도사업소·관할 도시가스에 전달하면 당일 일할 완납 정산이 가능합니다.</li>
     </ul>
   </div>
+  ${brokerTotal > 0 ? `<p style="margin-top:12px;font-size:13px;color:#64748b;">참고: ${html(place)} 관내 등록 개업공인중개사 ${brokerTotal.toLocaleString()}곳 현황 중 주요 업소</p><div class="chips">${brokerChipsHtml}</div>` : ""}
   <div class="cross-links">
     <a class="cross-link" href="https://www.ansimdeal.com/">300m 상권분석 지도</a>
     <a class="cross-link" href="https://www.ansimdeal.com/home">안심딜 상가 거래 메인</a>
-    <a class="cross-link" href="https://www.ansimdeal.com/request">상가 임차 조건 등록</a>
+    <a class="cross-link" href="${html(requestUrl)}">복비 50% 매칭 신청</a>
     <a class="cross-link" href="https://www.ansimdeal.com/tools-center?tab=utility">공과금·복비 계산기</a>
   </div>
 </section>
 
 ${localCtx.cityNeighborDongs.length > 0 ? `<section class="card">
-  <h2>${html(regionShort + " " + city)} 인근 동별 상가 상권분석</h2>
+  <h2>${html(regionShort + " " + city)} 인근 동별 ${cat ? html(cat.short) + " " : ""}상가 임대 · 직거래</h2>
   <div class="chips">
     ${neighborLinksHtml}
   </div>
 </section>` : ""}
 
 ${sameRegionHubs.length > 0 ? `<section class="card">
-  <h2>${html(regionShort)} 주요 시·군·구 상가 상권분석</h2>
+  <h2>${html(regionShort)} 주요 핵심 상권 ${cat ? html(cat.short) + " " : ""}상가 임대</h2>
   <div class="chips">
     ${regionHubLinksHtml}
   </div>
 </section>` : ""}
 </main>
+<script>
+(function(){
+  var depEl=document.getElementById('calcDep');
+  var rentEl=document.getElementById('calcRent');
+  var maxEl=document.getElementById('resMax');
+  var halfEl=document.getElementById('resHalf');
+  var saveEl=document.getElementById('resSave');
+  var ctaEl=document.getElementById('ctaBtn');
+  var placeLabel=${JSON.stringify(place + (cat ? " " + cat.short : ""))};
+  function fmt(w){return Math.round(w/10000).toLocaleString()+'만 원';}
+  function update(){
+    var d=Math.max(0,Number(depEl.value)||0);
+    var r=Math.max(0,Number(rentEl.value)||0);
+    var conv=d+r*100;
+    var maxW=Math.round(conv*10000*0.009);
+    var halfW=Math.round(maxW*0.5);
+    var saveW=maxW-halfW;
+    maxEl.textContent=fmt(maxW);
+    halfEl.textContent=fmt(halfW);
+    saveEl.textContent='-'+fmt(saveW);
+    ctaEl.textContent=fmt(saveW)+' 아끼고 '+placeLabel+' 직거래 매물 무료 추천받기';
+  }
+  if(depEl&&rentEl){depEl.addEventListener('input',update);rentEl.addEventListener('input',update);}
+})();
+</script>
 </body>
 </html>`);
   } catch (error) {
@@ -3306,56 +3672,94 @@ ${sameRegionHubs.length > 0 ? `<section class="card">
 }
 
 /* =========================================
-   상가·점포 사이트맵 (/store-sitemap.xml)
+   상가·점포 우선순위 정렬 사이트맵 (/store-sitemap.xml & /sitemaps/stores-:page.xml)
 ========================================= */
+
+async function collectPriorityStoreDongs() {
+  const dongStats = new Map();
+
+  for (let i = 0; i < MAJOR_COMMERCIAL_DISTRICTS.length; i += 1) {
+    const m = MAJOR_COMMERCIAL_DISTRICTS[i];
+    const key = [m[0], m[1], m[2]].join("|");
+    dongStats.set(key, {
+      region: m[0],
+      city: m[1],
+      place: m[2],
+      households: 0,
+      isMajor: true,
+      majorRank: i,
+      sidoPri: getSidoPriority(m[0])
+    });
+  }
+
+  const aptOffsets = Array.from({ length: 22 }, function(_, i) { return i * 1000; });
+  const aptLocPromises = aptOffsets.map(function(start) {
+    return fetch(
+      APT_SUPABASE_URL + "/rest/v1/safe_apartments?select=%EC%8B%9C%EB%8F%84,%EC%8B%9C%EA%B5%B0%EA%B5%AC,%EC%9D%8D%EB%A9%B4,%EB%8F%99%EB%A6%AC,%EC%84%B8%EB%8C%80%EC%88%98",
+      {
+        headers: {
+          apikey: APT_SUPABASE_KEY,
+          Authorization: "Bearer " + APT_SUPABASE_KEY,
+          Range: start + "-" + (start + 999)
+        }
+      }
+    ).then(async function(r) {
+      if (!r.ok) return [];
+      const data = await r.json();
+      return Array.isArray(data) ? data : [];
+    }).catch(function() { return []; });
+  });
+
+  const aptBatches = await Promise.all(aptLocPromises);
+  for (const row of aptBatches.flat()) {
+    const region = clean(row && row["시도"]);
+    const city = clean(row && row["시군구"]);
+    const place = clean(row && (row["동리"] || row["읍면"]));
+    if (!region || !city || !place) continue;
+    const hh = Number(row["세대수"]) || 0;
+    const key = [region, city, place].join("|");
+    const prev = dongStats.get(key);
+    if (prev) {
+      prev.households += hh;
+    } else {
+      dongStats.set(key, {
+        region: region,
+        city: city,
+        place: place,
+        households: hh,
+        isMajor: false,
+        majorRank: 9999,
+        sidoPri: getSidoPriority(region)
+      });
+    }
+  }
+
+  return Array.from(dongStats.values()).sort(function(a, b) {
+    if (a.isMajor !== b.isMajor) return a.isMajor ? -1 : 1;
+    if (a.isMajor && b.isMajor) return a.majorRank - b.majorRank;
+    if (a.sidoPri !== b.sidoPri) return a.sidoPri - b.sidoPri;
+    return b.households - a.households;
+  });
+}
 
 async function handleStoreSitemap(req, res) {
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=0, s-maxage=604800, stale-while-revalidate=2592000");
 
   try {
-    const locationSet = new Set();
-
-    const aptOffsets = Array.from({ length: 22 }, function(_, i) { return i * 1000; });
-    const aptLocPromises = aptOffsets.map(function(start) {
-      return fetch(
-        APT_SUPABASE_URL + "/rest/v1/safe_apartments?select=%EC%8B%9C%EB%8F%84,%EC%8B%9C%EA%B5%B0%EA%B5%AC,%EC%9D%8D%EB%A9%B4,%EB%8F%99%EB%A6%AC&order=%EC%8B%9C%EB%8F%84.asc,%EC%8B%9C%EA%B5%B0%EA%B5%AC.asc,%EB%8F%99%EB%A6%AC.asc",
-        {
-          headers: {
-            apikey: APT_SUPABASE_KEY,
-            Authorization: "Bearer " + APT_SUPABASE_KEY,
-            Range: start + "-" + (start + 999)
-          }
-        }
-      ).then(async function(r) {
-        if (!r.ok) return [];
-        const data = await r.json();
-        return Array.isArray(data) ? data : [];
-      }).catch(function() { return []; });
-    });
-
-    const aptBatches = await Promise.all(aptLocPromises);
-
-    for (const row of aptBatches.flat()) {
-      const region = clean(row && row["시도"]);
-      const city = clean(row && row["시군구"]);
-      const place = clean(row && (row["동리"] || row["읍면"]));
-      if (region && city && place) {
-        locationSet.add([region, city, place].map(pathEncode).join("/"));
-      }
-    }
-
-    const lastmod = new Date().toISOString().split("T")[0];
+    const sortedDongs = await collectPriorityStoreDongs();
     const urls = [];
 
-    for (const encodedPath of locationSet) {
+    for (const d of sortedDongs) {
+      const encodedPath = [d.region, d.city, d.place].map(pathEncode).join("/");
       const url = SITE_ORIGIN + "/store-search/" + encodedPath;
+      const pri = d.isMajor ? "0.95" : (d.sidoPri <= 9 ? "0.85" : "0.70");
       urls.push(
         "  <url>" +
           "<loc>" + xmlEscape(url) + "</loc>" +
-          "<lastmod>" + lastmod + "</lastmod>" +
+          "<lastmod>" + STORE_SITEMAP_LASTMOD + "</lastmod>" +
           "<changefreq>weekly</changefreq>" +
-          "<priority>0.85</priority>" +
+          "<priority>" + pri + "</priority>" +
         "</url>"
       );
     }
@@ -3369,10 +3773,49 @@ async function handleStoreSitemap(req, res) {
     return res.status(200).send(xml);
   } catch (error) {
     console.error("STORE SITEMAP ERROR:", error);
-    return res.status(500).send(
+    return res.status(500).send('<?xml version="1.0" encoding="UTF-8"?>\n<error>store sitemap generation failed</error>');
+  }
+}
+
+async function handleStoreCategorySitemap(req, res) {
+  res.setHeader("Content-Type", "application/xml; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=604800, stale-while-revalidate=2592000");
+
+  try {
+    const pageNum = Math.max(1, Math.min(STORE_CATEGORY_SITEMAP_COUNT, Number(req.query.page) || 1));
+    const sortedDongs = await collectPriorityStoreDongs();
+    const topDongs = sortedDongs.slice(0, 1000);
+    const dongsPerPage = Math.floor(STORE_CATEGORY_ROWS_PER_SITEMAP / STORE_CATEGORIES.length);
+    const startIdx = (pageNum - 1) * dongsPerPage;
+    const sliceDongs = topDongs.slice(startIdx, startIdx + dongsPerPage);
+
+    const urls = [];
+    for (const d of sliceDongs) {
+      const baseEncoded = [d.region, d.city, d.place].map(pathEncode).join("/");
+      const pri = d.isMajor ? "0.92" : "0.82";
+      for (const c of STORE_CATEGORIES) {
+        const url = SITE_ORIGIN + "/store-search/" + baseEncoded + "/" + pathEncode(c.slug);
+        urls.push(
+          "  <url>" +
+            "<loc>" + xmlEscape(url) + "</loc>" +
+            "<lastmod>" + STORE_SITEMAP_LASTMOD + "</lastmod>" +
+            "<changefreq>weekly</changefreq>" +
+            "<priority>" + pri + "</priority>" +
+          "</url>"
+        );
+      }
+    }
+
+    const xml =
       '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      "<error>store sitemap generation failed</error>"
-    );
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      urls.join("\n") +
+      "\n</urlset>";
+
+    return res.status(200).send(xml);
+  } catch (error) {
+    console.error("STORE CATEGORY SITEMAP ERROR:", error);
+    return res.status(500).send('<?xml version="1.0" encoding="UTF-8"?>\n<error>store category sitemap generation failed</error>');
   }
 }
 
@@ -3420,6 +3863,10 @@ async function handler(req, res) {
 
   if (mode === "store-sitemap") {
     return handleStoreSitemap(req, res);
+  }
+
+  if (mode === "store-sitemap-page") {
+    return handleStoreCategorySitemap(req, res);
   }
 
   if (mode === "broker-page") {
