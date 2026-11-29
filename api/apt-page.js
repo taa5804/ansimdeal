@@ -1186,6 +1186,9 @@ async function aptHandleApartmentPage(req, res) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${aptHtml(pageTitle)}</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="${aptHtml(description)}">
 <meta name="keywords" content="${aptHtml(apartment ? (apartment + ", " + apartment + " 실거래가, " + apartment + " 시세, " + apartment + " 매매, " + place + " 아파트, 우리아파트, 아파트 안심거래, 복비 50%, 중개수수료 반값") : (place + " 아파트, " + location + " 실거래가, 우리아파트, 안심거래, 중개수수료 50%"))}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
@@ -2600,6 +2603,9 @@ async function handleBrokerPage(req, res) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${html(title)}</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="${html(description)}">
 <meta name="keywords" content="${html(location + " 공인중개사, " + place + " 부동산 중개사 매물등록, " + (broker ? broker + ", " : "") + "우리아파트 안심거래 중개사, 안심딜 공인중개사, 부동산 매물 무료 등록, 공인중개사 플랫폼")}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
@@ -3429,6 +3435,9 @@ async function handleStorePage(req, res) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${html(title)}</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="${html(description)}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <link rel="canonical" href="${html(canonical)}">
