@@ -2521,13 +2521,22 @@ async function handleBrokerPage(req, res) {
       [region, city, place].concat(broker ? [broker] : []).map(pathEncode).join("/");
 
     const brokerCount = rows.length;
-    const title = broker
-      ? `${broker} (${place}) 공인중개사 전용 매물 10개 무료 등록방 | 우리아파트 안심거래 · 안심딜`
-      : `${location} 공인중개사 매물 10개 무료 등록방 (${brokerCount}곳 전용) | 우리아파트 안심거래 · 안심딜`;
+    const isAnsimBroker = SITE_ORIGIN.includes("ansimdeal.com");
+    const title = isAnsimBroker
+      ? (broker
+          ? `${broker}(${place}) 상가·점포 전문 부동산 매칭 | 안심딜`
+          : `${place || city} 상가·점포 전문 부동산 ${brokerCount}곳 · 복비 반값 | 안심딜`)
+      : (broker
+          ? `${broker}(${place}) 매물 10개 무료등록방 | 우리아파트`
+          : `${place || city} 공인중개사 매물 10개 무료등록방 | 우리아파트`);
 
-    const description = broker
-      ? `${location} ${broker} 대표님 전용 동별 매물 10개 무료 등록방입니다. ID(중개사 핸드폰번호 010)와 비밀번호 4자리만 입력하면 정식 매물 등록방이 즉시 열립니다. 가입·등록 무료, 미거래 시 무조건 0원, 1건~10건 거래 성사 시에만 33,000원(VAT포함).`
-      : `${location} 개업 공인중개사(${brokerCount}곳) 전용 동별 매물 10개 무료 등록방입니다. 핸드폰번호(ID) 입력 시 전용 방이 즉시 열리며, 동별 매물 10개(7일 후 자동삭제·사진 3장 선택 업로드)를 무료로 등록하세요. 미거래 시 무조건 0원, 1~10건 거래 시 33,000원(VAT포함).`;
+    const description = isAnsimBroker
+      ? (broker
+          ? `${location} ${broker} 상가·점포 임대·월세·권리금 안심딜 매칭 안내. 법정 상가 복비 0.9%→0.45% 반값 정찰제 및 동별 상가 매물 10개 무료 등록방 지원.`
+          : `${location} 상가·점포 임대·월세·권리금 전문 공인중개사(${brokerCount}곳) 목록. 안심딜 상가 중개수수료 50% 반값 정찰제(0.9%→0.45%) 및 무료 상가 매물 등록 지원.`)
+      : (broker
+          ? `${location} ${broker} 대표님 전용 동별 매물 10개 무료 등록방입니다. 가입·등록 무료, 미거래 시 무조건 0원.`
+          : `${location} 개업 공인중개사(${brokerCount}곳) 전용 동별 매물 10개 무료 등록방입니다. 동별 매물 10개를 무료로 등록하세요.`);
 
     const brokerItems = rows
       .slice(0, 100)
@@ -2802,7 +2811,7 @@ async function handleBrokerSitemap(req, res) {
       }
     }
 
-    const lastmod = new Date().toISOString().split("T")[0];
+    const lastmod = SITE_ORIGIN.includes("ansimdeal.com") ? STORE_SITEMAP_LASTMOD : new Date().toISOString().split("T")[0];
     const urls = [];
 
     urls.push(
@@ -2851,7 +2860,7 @@ async function handleBrokerSitemap(req, res) {
 
 const STORE_SITEMAP_LASTMOD = "2026-11-29";
 const STORE_CATEGORY_ROWS_PER_SITEMAP = 2000;
-const STORE_CATEGORY_SITEMAP_COUNT = 5;
+const STORE_CATEGORY_SITEMAP_COUNT = 16;
 
 const MAJOR_COMMERCIAL_DISTRICTS = [
   ["서울특별시", "중구", "을지로1가"], ["서울특별시", "중구", "을지로2가"], ["서울특별시", "중구", "을지로3가"],
@@ -3793,7 +3802,7 @@ async function handleStoreCategorySitemap(req, res) {
   try {
     const pageNum = Math.max(1, Math.min(STORE_CATEGORY_SITEMAP_COUNT, Number(req.query.page) || 1));
     const sortedDongs = await collectPriorityStoreDongs();
-    const topDongs = sortedDongs.slice(0, 1000);
+    const topDongs = sortedDongs;
     const dongsPerPage = Math.floor(STORE_CATEGORY_ROWS_PER_SITEMAP / STORE_CATEGORIES.length);
     const startIdx = (pageNum - 1) * dongsPerPage;
     const sliceDongs = topDongs.slice(startIdx, startIdx + dongsPerPage);

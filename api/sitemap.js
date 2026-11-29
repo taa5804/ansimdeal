@@ -81,13 +81,39 @@ module.exports = async function handler(req, res) {
         return "https://www.ansimdeal.com" + item.path;
       });
 
+      const batchNum = Math.max(1, Math.min(5, Number(req.query.batch) || 1));
+      const batchMap = {
+        1: [
+          "https://www.ansimdeal.com/store-sitemap.xml",
+          "https://www.ansimdeal.com/broker-sitemap.xml"
+        ],
+        2: [
+          "https://www.ansimdeal.com/sitemaps/stores-1.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-2.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-3.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-4.xml"
+        ],
+        3: [
+          "https://www.ansimdeal.com/sitemaps/stores-5.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-6.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-7.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-8.xml"
+        ],
+        4: [
+          "https://www.ansimdeal.com/sitemaps/stores-9.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-10.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-11.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-12.xml"
+        ],
+        5: [
+          "https://www.ansimdeal.com/sitemaps/stores-13.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-14.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-15.xml",
+          "https://www.ansimdeal.com/sitemaps/stores-16.xml"
+        ]
+      };
       let storeUrls = [];
-      const smTargets = [
-        "https://www.ansimdeal.com/store-sitemap.xml",
-        "https://www.ansimdeal.com/sitemaps/stores-1.xml",
-        "https://www.ansimdeal.com/sitemaps/stores-2.xml",
-        "https://www.ansimdeal.com/sitemaps/stores-3.xml"
-      ];
+      const smTargets = batchMap[batchNum] || batchMap[1];
       for (const smUrl of smTargets) {
         try {
           const smRes = await fetch(smUrl, { headers: { "User-Agent": "AnsimdealAutoIndexNow/1.0" } });
@@ -203,16 +229,15 @@ module.exports = async function handler(req, res) {
         let sitemapUrls = [];
 
     if (isAnsim) {
-      // 안심딜 상가·점포 전용 사이트맵 (핵심 상권 동 + 핵심 1,000개 동 × 10대 업종 = 13,000+ 고검색량 페이지)
+      // 안심딜 전국 상가·점포(33,187) + 전국 동별 상가 전문 부동산 DB(5,068) = 총 38,264페이지 그물망
       sitemapUrls = [
         SITE_ORIGIN + "/pages-sitemap.xml",
-        SITE_ORIGIN + "/store-sitemap.xml",
-        SITE_ORIGIN + "/sitemaps/stores-1.xml",
-        SITE_ORIGIN + "/sitemaps/stores-2.xml",
-        SITE_ORIGIN + "/sitemaps/stores-3.xml",
-        SITE_ORIGIN + "/sitemaps/stores-4.xml",
-        SITE_ORIGIN + "/sitemaps/stores-5.xml"
+        SITE_ORIGIN + "/broker-sitemap.xml",
+        SITE_ORIGIN + "/store-sitemap.xml"
       ];
+      for (let sp = 1; sp <= 16; sp += 1) {
+        sitemapUrls.push(SITE_ORIGIN + "/sitemaps/stores-" + sp + ".xml");
+      }
     } else if (isMartDomain) {
       sitemapUrls = [
         SITE_ORIGIN + "/pages-sitemap.xml"
