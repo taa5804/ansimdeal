@@ -193,12 +193,13 @@ module.exports = async function handler(req, res) {
       { path: "/store-search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C/%EB%A7%88%ED%8F%AC%EA%B5%AC/%EC%84%9C%EA%B5%90%EB%8F%99", title: "서울 마포구 서교동(홍대) 상가 임대·월세·권리금 직거래 | 복비 50% 반값 - 안심딜", desc: "홍대·서교동 핵심 상권 상가 임대 및 권리금 양도양수 복비 50% 반값." },
       { path: "/store-search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C/%EC%A4%91%EA%B5%AC/%EC%9D%84%EC%A7%80%EB%A1%9C1%EA%B0%80/%EC%B9%B4%ED%8E%98", title: "서울 중구 을지로1가 카페 상가 임대·권리금 직거래 | 복비 50% 반값 - 안심딜", desc: "을지로1가 카페·커피전문점 상가 임대 및 권리금 보호 안심계약." }
     ];
+    const escXml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
     let itemsXml = "";
     for (const it of rssList) {
-      const link = (SITE_ORIGIN + it.path).replace(/&/g, "&amp;");
-      itemsXml += `  <item>\n    <title>${it.title}</title>\n    <link>${link}</link>\n    <guid>${link}</guid>\n    <description>${it.desc}</description>\n    <pubDate>${pubDate}</pubDate>\n  </item>\n`;
+      const link = escXml(SITE_ORIGIN + it.path);
+      itemsXml += `  <item>\n    <title>${escXml(it.title)}</title>\n    <link>${link}</link>\n    <guid isPermaLink="true">${link}</guid>\n    <description>${escXml(it.desc)}</description>\n    <pubDate>${pubDate}</pubDate>\n  </item>\n`;
     }
-    res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
+    res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400");
     return res.status(200).send(
       '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n' +
