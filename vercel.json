@@ -207,6 +207,10 @@
     {
       "source": "/pages-sitemap.xml",
       "destination": "/api/sitemap?mode=pages"
+    },
+    {
+      "source": "/rss.xml",
+      "destination": "/api/sitemap?mode=rss"
     }
   ],
   "headers": [

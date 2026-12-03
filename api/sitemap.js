@@ -84,8 +84,7 @@ module.exports = async function handler(req, res) {
       const batchNum = Math.max(1, Math.min(5, Number(req.query.batch) || 1));
       const batchMap = {
         1: [
-          "https://www.ansimdeal.com/store-sitemap.xml",
-          "https://www.ansimdeal.com/broker-sitemap.xml"
+          "https://www.ansimdeal.com/store-sitemap.xml"
         ],
         2: [
           "https://www.ansimdeal.com/sitemaps/stores-1.xml",
@@ -180,6 +179,39 @@ module.exports = async function handler(req, res) {
   const SITE_ORIGIN = "https://" + reqHost;
   const lastmod = isAnsim ? "2026-11-29" : new Date().toISOString().split("T")[0];
 
+  if (req.query && req.query.mode === "rss") {
+    const pubDate = new Date().toUTCString();
+    const rssList = [
+      { path: "/", title: "안심딜 - 상가·점포 임대·월세·직거래 | 복비 50% 반값 정찰제", desc: "상가·점포 임대·월세·권리금 양도양수 복비 50% 반값 정찰제 및 300m 상권분석 지도." },
+      { path: "/home", title: "안심딜 상가·점포 안심거래 매칭 · 권리금 보호", desc: "상가·점포 전월세 임차 거래비용 50% 절감 및 권리사기 예방 안심 매칭." },
+      { path: "/tools-center", title: "반경 300m 상권분석 지도 & 전기·수도·가스 입주연결·해지정산 매칭기", desc: "소상공인 300m 상권분석 지도 및 상가 퇴실·입주 공과금 자동정산." },
+      { path: "/request", title: "상가·점포 임차 신청 | 안심딜 상가·점포 안심거래", desc: "희망 상권·업종·예산 등록 시 상가 복비 50% 반값 맞춤 매칭." },
+      { path: "/broker-landing", title: "상가·점포 공인중개사 매칭 플랫폼 | 안심딜", desc: "상가·점포 전문 공인중개사 무료 매물 등록 및 실임차인 1:1 매칭." },
+      { path: "/broker-guide", title: "안심거래 이용안내 | 안심딜 상가·점포 안심거래", desc: "상가 임대차 권리금 보호 및 복비 50% 안심계약 이용 가이드." },
+      { path: "/store-search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C/%EA%B0%95%EB%82%A8%EA%B5%AC/%EC%97%AD%EC%82%BC%EB%8F%99", title: "서울 강남구 역삼동 상가 임대·월세·권리금 직거래 | 복비 50% 반값 - 안심딜", desc: "강남구 역삼동 상가·점포 임대차 및 권리금 양도양수 복비 50% 절감." },
+      { path: "/store-search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C/%EC%84%B1%EB%8F%99%EA%B5%AC/%EC%84%B1%EC%88%98%EB%8F%991%EA%B0%80", title: "서울 성동구 성수동 상가 임대·월세·권리금 직거래 | 복비 50% 반값 - 안심딜", desc: "성수동 카페·음식점·로드샵 상가 임대 및 권리금 보호 안심 매칭." },
+      { path: "/store-search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C/%EB%A7%88%ED%8F%AC%EA%B5%AC/%EC%84%9C%EA%B5%90%EB%8F%99", title: "서울 마포구 서교동(홍대) 상가 임대·월세·권리금 직거래 | 복비 50% 반값 - 안심딜", desc: "홍대·서교동 핵심 상권 상가 임대 및 권리금 양도양수 복비 50% 반값." },
+      { path: "/store-search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C/%EC%A4%91%EA%B5%AC/%EC%9D%84%EC%A7%80%EB%A1%9C1%EA%B0%80/%EC%B9%B4%ED%8E%98", title: "서울 중구 을지로1가 카페 상가 임대·권리금 직거래 | 복비 50% 반값 - 안심딜", desc: "을지로1가 카페·커피전문점 상가 임대 및 권리금 보호 안심계약." }
+    ];
+    let itemsXml = "";
+    for (const it of rssList) {
+      const link = (SITE_ORIGIN + it.path).replace(/&/g, "&amp;");
+      itemsXml += `  <item>\n    <title>${it.title}</title>\n    <link>${link}</link>\n    <guid>${link}</guid>\n    <description>${it.desc}</description>\n    <pubDate>${pubDate}</pubDate>\n  </item>\n`;
+    }
+    res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400");
+    return res.status(200).send(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n' +
+      '  <title>안심딜 - 상가·점포 안심거래</title>\n' +
+      `  <link>${SITE_ORIGIN}/</link>\n` +
+      '  <description>상가·점포 임대·월세·권리금 복비 50% 반값 정찰제 및 300m 상권분석 플랫폼</description>\n' +
+      '  <language>ko</language>\n' +
+      `  <lastBuildDate>${pubDate}</lastBuildDate>\n` +
+      itemsXml +
+      '</channel>\n</rss>'
+    );
+  }
+
   if (req.query && req.query.mode === "pages") {
     const list = isAnsim ? ANSIM_PAGES_LIST : WOORI_PAGES_LIST;
     let urlItems = "";
@@ -232,7 +264,6 @@ module.exports = async function handler(req, res) {
       // 안심딜 전국 상가·점포(33,187) + 전국 동별 상가 전문 부동산 DB(5,068) = 총 38,264페이지 그물망
       sitemapUrls = [
         SITE_ORIGIN + "/pages-sitemap.xml",
-        SITE_ORIGIN + "/broker-sitemap.xml",
         SITE_ORIGIN + "/store-sitemap.xml"
       ];
       for (let sp = 1; sp <= 16; sp += 1) {
