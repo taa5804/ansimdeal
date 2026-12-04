@@ -245,7 +245,7 @@
             <label><input type="checkbox" id="agree1" checked><span><b>[필수]</b> VIP 방문 예약 및 혜택 안내를 위한 개인정보 수집·이용에 동의합니다.</span></label>
             <label><input type="checkbox" id="agree2" checked><span><b>[필수]</b> 개인정보 제3자 제공 동의 (제공받는 자: 해당 현장 분양대행사 / 목적: VIP 지명 방문 등록 및 상담 / 보유기간: 분양 종료 시까지)</span></label>
           </div>
-          <button type="submit" class="btn-vip-main">★ VIP 혜택 찜하고 공식 홈페이지 열기 ↗</button>
+          <button type="submit" id="vipSubmitBtn" class="btn-vip-main">★ VIP 혜택 찜하고 공식 홈페이지 열기 ↗</button>
         </form>
       </div>
 
@@ -481,12 +481,18 @@
               <b>★ VIP 지명 방문 전용 혜택</b><br>
               여기서 사전 지명 예약 후 계약 완료 시 <b>최대 100만 원 상당 입주·개업 축하 지원</b> (분양사 정산 완료 직후 지급)
             </div>
+            ${item.official_url ? `
             <button type="button" class="btn-vip-main" onclick="openVipModal('${esc(item.apt_name)}','${esc(item.category)}','${esc(item.official_url)}')">
               ★ VIP 입주·개업 혜택 찜하고 공식 홈페이지 보기 ↗
             </button>
             <button type="button" class="btn-vip-sub" onclick="openBridge('${esc(item.apt_name)}','${esc(item.category)}','${esc(item.official_url)}')">
               🔍 번호 입력 없이 공식 홈페이지 먼저 둘러보기 ›
             </button>
+            ` : `
+            <button type="button" class="btn-vip-main" onclick="openVipModal('${esc(item.apt_name)}','${esc(item.category)}','')">
+              ★ VIP 입주·개업 혜택 찜하고 방문 예약하기
+            </button>
+            `}
           </div>
         </article>
       `;
@@ -497,6 +503,7 @@
     currentTarget = { name: name, cat: cat, url: url };
     document.getElementById("vipModalTitle").textContent = "★ " + name + " VIP 혜택 찜하기";
     document.getElementById("vipTargetLabel").textContent = "[" + cat + "] " + name;
+    document.getElementById("vipSubmitBtn").textContent = url ? "★ VIP 혜택 찜하고 공식 홈페이지 열기 ↗" : "★ VIP 혜택 찜하고 방문 날짜 선택하기";
     document.getElementById("step1Box").style.display = "block";
     document.getElementById("step2Box").style.display = "none";
     document.getElementById("vipModal").classList.add("active");
