@@ -460,6 +460,8 @@
 
     grid.innerHTML = filtered.map(function(item) {
       var catCls = item.category === "오피스텔" ? "badge-offi" : (item.category === "상가" ? "badge-sang" : "badge-jisan");
+      var browseUrl = item.official_url || ("https://search.naver.com/search.naver?query=" + encodeURIComponent((item.sido || "") + " " + (item.apt_name || "") + " 분양"));
+      var browseLabel = item.official_url ? "공식 홈페이지 보기" : "분양정보·시세 구경하기";
       return `
         <article class="card">
           <div class="card-head">
@@ -481,18 +483,12 @@
               <b>★ VIP 지명 방문 전용 혜택</b><br>
               여기서 사전 지명 예약 후 계약 완료 시 <b>최대 100만 원 상당 입주·개업 축하 지원</b> (분양사 정산 완료 직후 지급)
             </div>
-            ${item.official_url ? `
-            <button type="button" class="btn-vip-main" onclick="openVipModal('${esc(item.apt_name)}','${esc(item.category)}','${esc(item.official_url)}')">
-              ★ VIP 입주·개업 혜택 찜하고 공식 홈페이지 보기 ↗
+            <button type="button" class="btn-vip-main" onclick="openVipModal('${esc(item.apt_name)}','${esc(item.category)}','${esc(browseUrl)}')">
+              ★ VIP 입주·개업 혜택 찜하고 ${browseLabel} ↗
             </button>
-            <button type="button" class="btn-vip-sub" onclick="openBridge('${esc(item.apt_name)}','${esc(item.category)}','${esc(item.official_url)}')">
-              🔍 번호 입력 없이 공식 홈페이지 먼저 둘러보기 ›
+            <button type="button" class="btn-vip-sub" onclick="openBridge('${esc(item.apt_name)}','${esc(item.category)}','${esc(browseUrl)}')">
+              🔍 번호 입력 없이 먼저 구경하기 ›
             </button>
-            ` : `
-            <button type="button" class="btn-vip-main" onclick="openVipModal('${esc(item.apt_name)}','${esc(item.category)}','')">
-              ★ VIP 입주·개업 혜택 찜하고 방문 예약하기
-            </button>
-            `}
           </div>
         </article>
       `;
