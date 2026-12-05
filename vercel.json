@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/mgm-confirm",
+      "destination": "/mgm-confirm.html"
+    },
+    {
       "source": "/presale-matcher",
       "destination": "/presale-matcher.html"
     },
