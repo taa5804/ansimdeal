@@ -3299,8 +3299,8 @@ async function handleStorePage(req, res) {
     const sampleFee = calcCommercialFee(sampleDep, sampleRent);
 
     const title = cat
-      ? shortLocation + " " + cat.short + " 상가 임대·월세·권리금 직거래 | 복비 50% 반값 - 안심딜"
-      : shortLocation + " 상가 임대·월세·점포 직거래 | 복비 50% 반값 - 안심딜";
+      ? "[2026] " + shortLocation + " " + cat.short + " 상가 복비 50% 계산기 · 임대/권리금 | 안심딜"
+      : "[2026] " + shortLocation + " 상가 복비 50% 계산기 · 임대/월세 직거래 | 안심딜";
 
     const description = cat
       ? shortLocation + " " + cat.title + " 상가 임대·권리금 양도양수! 보증금 " + sampleDep.toLocaleString() + "만/월세 " + sampleRent + "만 기준 법정 복비 " + formatManWon(sampleFee.maxFeeWon) + " → 안심딜 50% 반값(" + formatManWon(sampleFee.halfFeeWon) + ", " + formatManWon(sampleFee.saveWon) + " 절약). " + cat.permitShort + " 인허가 체크리스트와 건물주 동의·권리금 보호 안전계약을 확인하세요."
@@ -3558,6 +3558,41 @@ td.num{text-align:right;white-space:nowrap;font-weight:700;color:#0f172a}
     <a class="btn-sub" href="https://www.ansimdeal.com/" style="background:#1e293b;">${html(place)} 300m 상권분석 지도</a>
     <a class="btn-sub" href="https://www.ansimdeal.com/tools-center?tab=utility" style="background:#1d4ed8;">전기·수도·가스 일할 계산기</a>
   </div>
+
+  <div style="margin-top:14px;padding:14px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;">
+    <div style="font-size:14px;font-weight:900;color:#0f172a;margin-bottom:6px;">📌 ${html(place)} 상권 규모 맞춤 안전 계약 체크포인트 (${totalHouseholds >= 10000 ? "초대형 배후 " + totalHouseholds.toLocaleString() + "세대" : (totalHouseholds >= 3000 ? "핵심 배후 " + totalHouseholds.toLocaleString() + "세대" : "특화·골목 상권 맞춤")})</div>
+    <ul style="margin:0 0 12px 18px;padding:0;font-size:13px;color:#1e293b;line-height:1.65;">
+      ${totalHouseholds >= 10000
+        ? `<li>대규모 아파트 배후(${totalHouseholds.toLocaleString()}세대) 상권: 배달·테이크아웃 동선과 프랜차이즈 업종 제한(동종 업종 금지 특약) 필수 확인</li><li>권리금 계약 전 임대인(건물주)의 신규 임대차 조건(보증금·월세 인상률 5% 한도) 사전 확약 확보</li>`
+        : (totalHouseholds >= 3000
+          ? `<li>핵심 근린 상권(${totalHouseholds.toLocaleString()}세대): 주중·주말 유동인구 편차와 주차 가능 대수·간판 설치 위치 사전 확인</li><li>권리금 양도양수 시 기존 시설·집기 목록표 작성 및 원상복구 범위(현 상태 승계 여부) 특약 명시</li>`
+          : `<li>골목·특화 상권: 건축물대장 위반건축물 여부·정화조 용량·영업신고(인허가) 승계 가능 여부 우선 검증</li><li>점주 직거래 매물 확보 후 건물주 통화 녹취 확인 및 100% 비대면 전자계약으로 복비 50% 절감</li>`)}
+      <li>잔금 당일 전기·수도·도시가스 계량기 촬영 및 일할 정산 완료 후 열쇠 인계</li>
+    </ul>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <button type="button" id="adCopyClauseBtn" style="padding:10px 14px;border:none;border-radius:10px;background:#0f766e;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">📋 ${html(place)} 상가 권리금·원상복구 필수 특약 1초 복사</button>
+      <span id="adCopyMsg" style="font-size:12px;font-weight:700;color:#0f766e;"></span>
+    </div>
+    <textarea id="adClauseSource" style="position:absolute;left:-9999px;" readonly>[${html(place)} 상가 필수 안전 특약] 1. 본 권리금 양도양수 계약은 임대인(건물주)과 신규 임대차계약이 정상 체결되는 것을 정지조건으로 하며, 미체결 시 권리금 계약금은 전액 반환한다. 2. 기존 시설물 및 원상복구 의무는 현 상태 그대로 승계하며, 위반건축물·인허가 불가 사유 발견 시 계약을 해제한다. 3. 잔금일 기준 전기·수도·가스·관리비 일할 정산을 완료한다.</textarea>
+  </div>
+  <script>
+  (function(){
+    var b = document.getElementById("adCopyClauseBtn");
+    if (b) {
+      b.addEventListener("click", function(){
+        var txt = document.getElementById("adClauseSource").value;
+        var m = document.getElementById("adCopyMsg");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){ m.textContent = "✅ 복사 완료! 상가 계약서 특약에 붙여넣으세요."; });
+        } else {
+          var el = document.getElementById("adClauseSource");
+          el.select(); document.execCommand("copy");
+          m.textContent = "✅ 복사 완료!";
+        }
+      });
+    }
+  })();
+  </script>
 </section>
 
 ${cat ? `<section class="card">
