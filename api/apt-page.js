@@ -3331,7 +3331,7 @@ async function handleStorePage(req, res) {
     );
 
     const description = fitSeoText(
-      shortLocation + (cat ? " " + cat.title : "") + " 상가 임대·권리금 직거래. 복비 50% 반값 정찰제 및 300m 상권분석.",
+      shortLocation + (cat ? " " + cat.title : "") + " 상가 복비 50% 반값·300m 상권분석지도·전기·수도·가스 요금 정산 안내.",
       80
     );
 
@@ -3430,6 +3430,14 @@ async function handleStorePage(req, res) {
             "@type": "Answer",
             text: "안심딜에 희망 지역·업종·예산 3칸만 남기면 검증된 직거래·점포 매물을 매칭해 드리며, 정식 개업공인중개사가 등기부·건축물대장 확인, 건물주 협의, 권리금 보호 특약, 전자계약까지 복비 50% 정찰제로 책임 처리합니다."
           }
+        },
+        {
+          "@type": "Question",
+          name: shortLocation + " 상권분석지도와 전기·수도·가스 요금 정산은 어떻게 이용하나요?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "안심딜에서 시·구·동만 선택하면 반경 300m 상권분석지도로 배후 세대수·경쟁점포를 무료 조회할 수 있으며, 입주 시 관할 도시가스 연결 및 퇴실 시 계량기 지침 기반 전기·수도·가스 요금 자동정산 계산기를 바로 이용할 수 있습니다."
+          }
         }
       ]
     };
@@ -3472,6 +3480,7 @@ async function handleStorePage(req, res) {
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="${html(description)}">
+<meta name="keywords" content="${html(location + " 상권분석지도, " + place + " 상권분석 지도, " + place + " 전기 수도 가스 요금 정산, " + place + " 상가 공과금 자동정산, " + shortLocation + " 상가 복비 반값, 안심딜")}">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <link rel="canonical" href="${html(canonical)}">
 <meta property="og:type" content="website">
@@ -3690,15 +3699,15 @@ ${aptCount > 0 ? `<section class="card">
       <li><strong>① 건물주 신규 임대차 사전 확정:</strong> 권리금 본계약 전 반드시 임대인(건물주)의 신규 임차인 수용 의사, 보증금·월세 조건, 업종 허용 여부를 사전 확인합니다.</li>
       <li><strong>② 권리금 보호 필수 특약:</strong> "임대인과 신규 상가임대차계약이 체결되지 않을 경우 본 권리금 계약은 무효로 하며, 양도인은 계약금 전액을 즉시 반환한다."</li>
       <li><strong>③ 등기·건축물대장·인허가 점검:</strong> 선순위 근저당·신탁 여부, 위반건축물 등재 여부, 영업신고 가능 용도(${cat ? html(cat.buildingUse) : "근린생활시설"})를 사전 검증합니다.</li>
-      <li><strong>④ 잔금일 공과금 일할 정산:</strong> 당일 계량기 지침을 촬영해 한전(123)·수도사업소·관할 도시가스에 전달하면 당일 일할 완납 정산이 가능합니다.</li>
+      <li><strong>④ 잔금일 전기·수도·가스 요금 자동정산:</strong> 퇴실·양도 당일 계량기 숫자(지침)만 입력해 한전(123)·수도(120)·관할 도시가스 요금을 일할 자동정산하고 임대인 카톡 정산서 전송까지 완료합니다.</li>
     </ul>
   </div>
   ${brokerTotal > 0 ? `<p style="margin-top:12px;font-size:13px;color:#64748b;">참고: ${html(place)} 관내 등록 개업공인중개사 ${brokerTotal.toLocaleString()}곳 현황 중 주요 업소</p><div class="chips">${brokerChipsHtml}</div>` : ""}
   <div class="cross-links">
-    <a class="cross-link" href="https://www.ansimdeal.com/">300m 상권분석 지도</a>
+    <a class="cross-link" href="https://www.ansimdeal.com/">300m 상권분석지도</a>
     <a class="cross-link" href="https://www.ansimdeal.com/home">안심딜 상가 거래 메인</a>
     <a class="cross-link" href="${html(requestUrl)}">복비 50% 매칭 신청</a>
-    <a class="cross-link" href="https://www.ansimdeal.com/tools-center?tab=utility">공과금·복비 계산기</a>
+    <a class="cross-link" href="https://www.ansimdeal.com/tools-center?tab=utility">전기·수도·가스 요금 자동정산기</a>
     <a class="cross-link" href="/store-directory">전국 상가 전체 디렉토리</a>
     <a class="cross-link" href="/store-region/${pathEncode(region)}">${html(region)} 전체 동</a>
   </div>
@@ -3939,8 +3948,8 @@ async function handleStoreDirectory(req, res) {
     );
     const pageDesc = fitSeoText(
       reqRegion
-        ? reqRegion + " " + byRegion.get(reqRegion).length + "개 동 상가 임대·권리금 복비 50% 및 상가 전문 부동산 안내."
-        : "전국 " + regions.length + "개 시·도 " + sortedDongs.length + "개 동 상가 임대·권리금·10대 업종 복비 50% 디렉토리.",
+        ? reqRegion + " " + byRegion.get(reqRegion).length + "개 동 상가 복비 50% 반값·300m 상권분석지도·전기·수도·가스 요금 정산 안내."
+        : "전국 " + regions.length + "개 시·도 " + sortedDongs.length + "개 동 상가 복비 50%·300m 상권분석지도·전기·수도·가스 정산 디렉토리.",
       80
     );
     const canonical = reqRegion
