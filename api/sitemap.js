@@ -9,6 +9,7 @@ const WOORI_PAGES_LIST = [
   // [1순위] 우리아파트 안심거래 & 공인중개사 매물등록방 (priority: 1.0)
   { path: "/", priority: "1.0", changefreq: "daily" },
   { path: "/home", priority: "1.0", changefreq: "daily" },
+  { path: "/store-directory", priority: "0.95", changefreq: "daily" },
   { path: "/broker-landing", priority: "1.0", changefreq: "daily" },
   { path: "/broker-guide", priority: "1.0", changefreq: "daily" },
   { path: "/broker-signup", priority: "1.0", changefreq: "daily" },
@@ -81,10 +82,11 @@ module.exports = async function handler(req, res) {
         return "https://www.ansimdeal.com" + item.path;
       });
 
-      const batchNum = Math.max(1, Math.min(5, Number(req.query.batch) || 1));
+      const explicitBatch = req.query.batch ? Math.max(1, Math.min(5, Number(req.query.batch))) : 0;
       const batchMap = {
         1: [
-          "https://www.ansimdeal.com/store-sitemap.xml"
+          "https://www.ansimdeal.com/store-sitemap.xml",
+          "https://www.ansimdeal.com/broker-sitemap.xml"
         ],
         2: [
           "https://www.ansimdeal.com/sitemaps/stores-1.xml",
@@ -111,58 +113,69 @@ module.exports = async function handler(req, res) {
           "https://www.ansimdeal.com/sitemaps/stores-16.xml"
         ]
       };
-      let storeUrls = [];
-      const smTargets = batchMap[batchNum] || batchMap[1];
-      for (const smUrl of smTargets) {
-        try {
-          const smRes = await fetch(smUrl, { headers: { "User-Agent": "AnsimdealAutoIndexNow/1.0" } });
-          if (smRes.ok) {
-            const xmlText = await smRes.text();
-            const matches = xmlText.match(/<loc>(https:\/\/www\.ansimdeal\.com\/[^<]+)<\/loc>/g) || [];
-            for (const m of matches) {
-              storeUrls.push(m.replace(/^<loc>|<\/loc>$/g, "").replace(/&amp;/g, "&"));
-            }
-          }
-        } catch (e) {
-          console.error("AUTO INDEXNOW SITEMAP FETCH ERR:", smUrl, e);
-        }
-      }
-
-      const urlList = Array.from(new Set(coreUrls.concat(storeUrls))).slice(0, 10000);
-      const bodyJson = JSON.stringify({
-        host: INDEXNOW_HOST,
-        key: INDEXNOW_KEY,
-        keyLocation: INDEXNOW_KEY_LOCATION,
-        urlList: urlList
-      });
-
+      let storeUrls = []; // replaced
+      const batchIds = explicitBatch ? [explicitBatch] : [1, 2, 3, 4, 5];
       const endpoints = [
         { name: "naver", url: "https://searchadvisor.naver.com/indexnow" },
         { name: "indexnow", url: "https://api.indexnow.org/indexnow" },
         { name: "bing", url: "https://www.bing.com/indexnow" }
       ];
 
-      const results = {};
-      await Promise.all(endpoints.map(async function(ep) {
-        try {
-          const r = await fetch(ep.url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json; charset=utf-8" },
-            body: bodyJson
-          });
-          results[ep.name] = r.status;
-        } catch (err) {
-          results[ep.name] = "ERR:" + (err && err.message ? err.message : "unknown");
-        }
-      }));
+      let totalSubmitted = 0;
+      const batchResults = [];
+      for (const bid of batchIds) {
+        let bUrls = [];
+        const smTargets = batchMap[bid] || [];
+        await Promise.all(smTargets.map(async function(smUrl) {
+          try {
+            const smRes = await fetch(smUrl, { headers: { "User-Agent": "AnsimdealAutoIndexNow/1.0" } });
+            if (smRes.ok) {
+              const xmlText = await smRes.text();
+              const matches = xmlText.match(/<loc>(https:\/\/www\.ansimdeal\.com\/[^<]+)<\/loc>/g) || [];
+              for (const m of matches) {
+                bUrls.push(m.replace(/^<loc>|<\/loc>$/g, "").replace(/&amp;/g, "&"));
+              }
+            }
+          } catch (e) {
+            console.error("AUTO INDEXNOW SITEMAP FETCH ERR:", smUrl, e);
+          }
+        }));
+
+        const baseForBatch = bid === 1 ? coreUrls.concat(bUrls) : bUrls;
+        const urlList = Array.from(new Set(baseForBatch)).slice(0, 10000);
+        if (!urlList.length) continue;
+        totalSubmitted += urlList.length;
+
+        const bodyJson = JSON.stringify({
+          host: INDEXNOW_HOST,
+          key: INDEXNOW_KEY,
+          keyLocation: INDEXNOW_KEY_LOCATION,
+          urlList: urlList
+        });
+
+        const results = {};
+        await Promise.all(endpoints.map(async function(ep) {
+          try {
+            const r = await fetch(ep.url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+              body: bodyJson
+            });
+            results[ep.name] = r.status;
+          } catch (err) {
+            results[ep.name] = "ERR:" + (err && err.message ? err.message : "unknown");
+          }
+        }));
+        batchResults.push({ batch: bid, submitted: urlList.length, results });
+      }
 
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
-        ok: results.naver === 200 || results.naver === 202 || results.indexnow === 200 || results.indexnow === 202,
+        ok: batchResults.some(b => b.results.naver === 200 || b.results.naver === 202),
         host: INDEXNOW_HOST,
-        submitted: urlList.length,
-        results: results,
+        submitted: totalSubmitted,
+        batches: batchResults,
         ranAt: new Date().toISOString()
       });
     } catch (error) {
@@ -177,10 +190,10 @@ module.exports = async function handler(req, res) {
   const isMartDomain = rawHost.includes("wooriapt.ai.kr");
   const reqHost = isAnsim ? "www.ansimdeal.com" : isMartDomain ? "wooriapt.ai.kr" : "www.wooriapt.app";
   const SITE_ORIGIN = "https://" + reqHost;
-  const lastmod = isAnsim ? "2026-11-29" : new Date().toISOString().split("T")[0];
+  const lastmod = isAnsim ? "2026-12-12" : new Date().toISOString().split("T")[0];
 
   if (req.query && req.query.mode === "rss") {
-    const pubDate = new Date().toUTCString();
+    const pubDate = new Date(Date.UTC(2026, 11, 12, 0, 0, 0)).toUTCString();
     const rssList = [
       { path: "/", title: "안심딜 - 상가·점포 임대·월세·직거래 | 복비 50% 반값 정찰제", desc: "상가·점포 임대·월세·권리금 양도양수 복비 50% 반값 정찰제 및 300m 상권분석 지도." },
       { path: "/home", title: "안심딜 상가·점포 안심거래 매칭 · 권리금 보호", desc: "상가·점포 전월세 임차 거래비용 50% 절감 및 권리사기 예방 안심 매칭." },
@@ -265,6 +278,7 @@ module.exports = async function handler(req, res) {
       // 안심딜 전국 상가·점포(33,187) + 전국 동별 상가 전문 부동산 DB(5,068) = 총 38,264페이지 그물망
       sitemapUrls = [
         SITE_ORIGIN + "/pages-sitemap.xml",
+        SITE_ORIGIN + "/broker-sitemap.xml",
         SITE_ORIGIN + "/store-sitemap.xml"
       ];
       for (let sp = 1; sp <= 16; sp += 1) {

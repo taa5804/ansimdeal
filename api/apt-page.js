@@ -2518,17 +2518,24 @@ async function handleBrokerPage(req, res) {
     const brokerCount = rows.length;
     const isAnsimBroker = SITE_ORIGIN.includes("ansimdeal.com");
     const title = isAnsimBroker
-      ? (broker
-          ? `${broker}(${place}) 상가·점포 전문 부동산 매칭 | 안심딜`
-          : `${place || city} 상가·점포 전문 부동산 ${brokerCount}곳 · 복비 반값 | 안심딜`)
+      ? fitSeoTitle(
+          broker
+            ? `${broker}(${place}) 상가 중개`
+            : `${place || city} 상가 부동산 ${brokerCount}곳`,
+          "안심딜",
+          40
+        )
       : (broker
           ? `${broker}(${place}) 매물 10개 무료등록방 | 우리아파트`
           : `${place || city} 공인중개사 매물 10개 무료등록방 | 우리아파트`);
 
     const description = isAnsimBroker
-      ? (broker
-          ? `${location} ${broker} 상가·점포 임대·월세·권리금 안심딜 매칭 안내. 법정 상가 복비 0.9%→0.45% 반값 정찰제 및 동별 상가 매물 10개 무료 등록방 지원.`
-          : `${location} 상가·점포 임대·월세·권리금 전문 공인중개사(${brokerCount}곳) 목록. 안심딜 상가 중개수수료 50% 반값 정찰제(0.9%→0.45%) 및 무료 상가 매물 등록 지원.`)
+      ? fitSeoText(
+          broker
+            ? `${location} ${broker} 상가 임대·권리금 매칭. 복비 50% 반값 정찰제 및 무료 등록.`
+            : `${location} 상가 전문 부동산(${brokerCount}곳). 복비 50% 반값 정찰제 및 매물 등록 지원.`,
+          80
+        )
       : (broker
           ? `${location} ${broker} 대표님 전용 동별 매물 10개 무료 등록방입니다. 가입·등록 무료, 미거래 시 무조건 0원.`
           : `${location} 개업 공인중개사(${brokerCount}곳) 전용 동별 매물 10개 무료 등록방입니다. 동별 매물 10개를 무료로 등록하세요.`);
@@ -2754,6 +2761,8 @@ p { line-height: 1.7; color: #334155; font-size: 14.5px; margin: 8px 0; }
     
     <a class="cross-link" href="/mart-search/${[region, city, place].map(pathEncode).join("/")}">🛒 [4순위] ${html(place)} 동네마트</a>
     <a class="cross-link" href="/broker-landing">📢 공인중개사 전용 랜딩페이지</a>
+    <a class="cross-link" href="/store-directory">🗺️ 전국 3,017개 동 상가 전체 디렉토리</a>
+    <a class="cross-link" href="/store-region/${pathEncode(region)}">📍 ${html(region)} 전체 동</a>
   </div>
 </section>
 
@@ -2853,7 +2862,24 @@ async function handleBrokerSitemap(req, res) {
    - 클릭을 부르는 실검색 제목/설명 + 업종별 권리금·인허가·특약 고밀도 콘텐츠
 ========================================= */
 
-const STORE_SITEMAP_LASTMOD = "2026-11-29";
+function fitSeoText(str, maxLen) {
+  const s = String(str || "").replace(/\s+/g, " ").trim();
+  if (s.length <= maxLen) return s;
+  return s.slice(0, maxLen).replace(/[\s·|,\-]+$/g, "").trim();
+}
+
+function fitSeoTitle(main, brand, maxLen) {
+  const b = brand || "안심딜";
+  const m = maxLen || 40;
+  const s1 = main + " | " + b;
+  if (s1.length <= m) return s1;
+  const s2 = b + " · " + main;
+  if (s2.length <= m) return s2;
+  const avail = m - (b.length + 3);
+  return avail >= 6 ? b + " · " + fitSeoText(main, avail) : fitSeoText(main, m);
+}
+
+const STORE_SITEMAP_LASTMOD = "2026-12-12";
 const STORE_CATEGORY_ROWS_PER_SITEMAP = 2000;
 const STORE_CATEGORY_SITEMAP_COUNT = 16;
 
@@ -3298,13 +3324,16 @@ async function handleStorePage(req, res) {
     const sampleRent = cat ? cat.sampleRent[1] : 200;
     const sampleFee = calcCommercialFee(sampleDep, sampleRent);
 
-    const title = cat
-      ? "[2026] " + shortLocation + " " + cat.short + " 상가 복비 50% 계산기 · 임대/권리금 | 안심딜"
-      : "[2026] " + shortLocation + " 상가 복비 50% 계산기 · 임대/월세 직거래 | 안심딜";
+    const title = fitSeoTitle(
+      shortLocation + (cat ? " " + cat.short : "") + " 상가 복비 50%",
+      "안심딜",
+      40
+    );
 
-    const description = cat
-      ? shortLocation + " " + cat.title + " 상가 임대·권리금 양도양수! 보증금 " + sampleDep.toLocaleString() + "만/월세 " + sampleRent + "만 기준 법정 복비 " + formatManWon(sampleFee.maxFeeWon) + " → 안심딜 50% 반값(" + formatManWon(sampleFee.halfFeeWon) + ", " + formatManWon(sampleFee.saveWon) + " 절약). " + cat.permitShort + " 인허가 체크리스트와 건물주 동의·권리금 보호 안전계약을 확인하세요."
-      : shortLocation + " 상가·점포 임대·월세·직거래 매칭! 보증금 3천/월세 200 기준 복비 " + formatManWon(sampleFee.maxFeeWon) + " → 50% 반값(" + formatManWon(sampleFee.saveWon) + " 즉시 절약). " + (totalHouseholds > 0 ? "배후 " + totalHouseholds.toLocaleString() + "세대 " : "도심 핵심 ") + "상권 분석·권리금 보호 특약·건물주 협상까지 안심딜에서 확인하세요.";
+    const description = fitSeoText(
+      shortLocation + (cat ? " " + cat.title : "") + " 상가 임대·권리금 직거래. 복비 50% 반값 정찰제 및 300m 상권분석.",
+      80
+    );
 
     const h1Text = cat
       ? location + " " + cat.title + " 상가 임대 · 권리금 직거래 (복비 50% 반값)"
@@ -3450,6 +3479,7 @@ async function handleStorePage(req, res) {
 <meta property="og:description" content="${html(description)}">
 <meta property="og:url" content="${html(canonical)}">
 <meta property="og:site_name" content="안심딜">
+<meta property="og:image" content="https://www.ansimdeal.com/og-thumbnail.png">
 <script type="application/ld+json">${JSON.stringify(breadcrumbSchema)}</script>
 <script type="application/ld+json">${JSON.stringify(faqSchema)}</script>
 <style>
@@ -3669,6 +3699,8 @@ ${aptCount > 0 ? `<section class="card">
     <a class="cross-link" href="https://www.ansimdeal.com/home">안심딜 상가 거래 메인</a>
     <a class="cross-link" href="${html(requestUrl)}">복비 50% 매칭 신청</a>
     <a class="cross-link" href="https://www.ansimdeal.com/tools-center?tab=utility">공과금·복비 계산기</a>
+    <a class="cross-link" href="/store-directory">전국 상가 전체 디렉토리</a>
+    <a class="cross-link" href="/store-region/${pathEncode(region)}">${html(region)} 전체 동</a>
   </div>
 </section>
 
@@ -3871,6 +3903,143 @@ async function handleStoreCategorySitemap(req, res) {
    통합 진입점
 ========================================= */
 
+
+async function handleStoreDirectory(req, res) {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800");
+  try {
+    const reqRegion = clean(req.query.region || "");
+    const sortedDongs = await collectPriorityStoreDongs();
+    const byRegion = new Map();
+    for (const d of sortedDongs) {
+      if (!byRegion.has(d.region)) byRegion.set(d.region, []);
+      byRegion.get(d.region).push(d);
+    }
+    const regions = Array.from(byRegion.keys()).sort(function(a, b) {
+      return getSidoPriority(a) - getSidoPriority(b);
+    });
+
+    if (reqRegion && !byRegion.has(reqRegion)) {
+      return res.status(404).send('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>지역 없음 | 안심딜</title></head><body><h1>지역을 찾을 수 없습니다.</h1><a href="/store-directory">전국 상가 디렉토리로 이동</a></body></html>');
+    }
+
+    const pageTitle = fitSeoTitle(
+      reqRegion ? shortSido(reqRegion) + " 상가·부동산 전체" : "전국 상가·점포 지역 디렉토리",
+      "안심딜",
+      40
+    );
+    const pageDesc = fitSeoText(
+      reqRegion
+        ? reqRegion + " " + byRegion.get(reqRegion).length + "개 동 상가 임대·권리금 복비 50% 및 상가 전문 부동산 안내."
+        : "전국 " + regions.length + "개 시·도 " + sortedDongs.length + "개 동 상가 임대·권리금·10대 업종 복비 50% 디렉토리.",
+      80
+    );
+    const canonical = reqRegion
+      ? "https://www.ansimdeal.com/store-region/" + pathEncode(reqRegion)
+      : "https://www.ansimdeal.com/store-directory";
+
+    let bodyHtml = "";
+    if (!reqRegion) {
+      const regChips = regions.map(function(r) {
+        const cnt = byRegion.get(r).length;
+        return '<a class="hub-chip region" href="/store-region/' + pathEncode(r) + '">📍 ' + html(r) + ' (' + cnt + '개 동)</a>';
+      }).join("");
+      const sampleCatChips = [];
+      for (const d of sortedDongs.slice(0, 12)) {
+        const baseP = "/store-search/" + [d.region, d.city, d.place].map(pathEncode).join("/");
+        for (const c of STORE_CATEGORIES) {
+          sampleCatChips.push('<a class="hub-chip" href="' + baseP + '/' + pathEncode(c.slug) + '">' + html(d.place + " " + c.short) + '</a>');
+        }
+      }
+      bodyHtml = `
+        <section class="card">
+          <h2>1. 전국 시·도별 상가·점포 안심거래 디렉토리 (${sortedDongs.length.toLocaleString()}개 동)</h2>
+          <p>시·도를 선택하시면 해당 지역 모든 읍·면·동 상가 임대·권리금 복비 50% 페이지와 업종별·부동산별 페이지로 바로 이동합니다.</p>
+          <div class="chips">${regChips}</div>
+        </section>
+        <section class="card">
+          <h2>2. 전국 핵심 상권 × 10대 업종 바로가기</h2>
+          <div class="chips">${sampleCatChips.join("")}</div>
+        </section>`;
+    } else {
+      const dongs = byRegion.get(reqRegion) || [];
+      const otherRegs = regions.filter(r => r !== reqRegion).map(r => '<a class="hub-chip region" href="/store-region/' + pathEncode(r) + '">' + html(shortSido(r)) + '</a>').join("");
+      const dongLinks = dongs.map(d => '<a class="hub-chip" href="/store-search/' + [d.region, d.city, d.place].map(pathEncode).join("/") + '">' + html(d.city + " " + d.place) + (d.households > 0 ? " (" + d.households.toLocaleString() + "세대)" : "") + '</a>').join("");
+      const brkLinks = dongs.map(d => '<a class="hub-chip brk" href="/broker-search/' + [d.region, d.city, d.place].map(pathEncode).join("/") + '">' + html(d.city + " " + d.place + " 부동산") + '</a>').join("");
+      bodyHtml = `
+        <section class="card">
+          <h2>다른 시·도 바로가기</h2>
+          <div class="chips">${otherRegs}</div>
+        </section>
+        <section class="card">
+          <h2>1. ${html(reqRegion)} 전체 동 상가 임대 · 권리금 · 10대 업종 (${dongs.length}개 동)</h2>
+          <div class="chips">${dongLinks}</div>
+        </section>
+        <section class="card">
+          <h2>2. ${html(reqRegion)} 전체 동 상가 전문 공인중개사 매칭</h2>
+          <div class="chips">${brkLinks}</div>
+        </section>`;
+    }
+
+    return res.status(200).send(`<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${html(pageTitle)}</title>
+<meta name="description" content="${html(pageDesc)}">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<link rel="canonical" href="${html(canonical)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${html(pageTitle)}">
+<meta property="og:description" content="${html(pageDesc)}">
+<meta property="og:url" content="${html(canonical)}">
+<meta property="og:site_name" content="안심딜">
+<meta property="og:image" content="https://www.ansimdeal.com/og-thumbnail.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8fafc;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif;line-height:1.6}
+a{text-decoration:none;color:inherit}
+.nav{background:#0f172a;color:#fff;padding:13px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.brand{font-weight:900;font-size:17px}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:6px 12px;border-radius:8px;background:#1e293b;color:#e2e8f0;font-size:12.5px;font-weight:800}
+.btn.pri{background:#0d9488;color:#fff}
+.hero{background:linear-gradient(135deg,#0f766e,#0f172a);color:#fff;padding:34px 18px;text-align:center}
+h1{margin:0 0 8px;font-size:clamp(22px,3.5vw,32px);font-weight:900}
+.main{max-width:1120px;margin:0 auto;padding:22px 16px 60px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px 18px;margin-bottom:18px}
+h2{margin:0 0 10px;font-size:18px;font-weight:900;color:#0f172a}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.hub-chip{padding:6px 11px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:12.5px;font-weight:700;color:#1e293b}
+.hub-chip:hover{background:#ccfbf1;border-color:#0d9488;color:#0f766e}
+.hub-chip.region{background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;font-weight:800;padding:8px 13px}
+.hub-chip.brk{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a class="brand" href="/">🏪 안심딜 상가·점포 안심거래</a>
+  <div class="links">
+    <a class="btn" href="/store-directory">전국 디렉토리</a>
+    <a class="btn" href="/home">매물·중개방</a>
+    <a class="btn" href="/tools-center">300m 상권지도</a>
+    <a class="btn pri" href="/">홈 · 복비 50%</a>
+  </div>
+</nav>
+<header class="hero">
+  <h1>${html(reqRegion ? reqRegion + " 상가·점포 & 부동산 전체 디렉토리" : "안심딜 전국 상가·점포 & 부동산 전체 디렉토리")}</h1>
+  <p style="margin:0;color:#cbd5e1;font-size:14.5px;">${html(pageDesc)}</p>
+</header>
+<main class="main">${bodyHtml}</main>
+</body>
+</html>`);
+  } catch (error) {
+    console.error("STORE DIRECTORY ERROR:", error);
+    return res.status(500).send("Directory Error");
+  }
+}
+
 async function handler(req, res) {
   const rawHost = (req && req.headers && req.headers.host) ? String(req.headers.host) : "";
   const reqHost = rawHost.includes("ansimdeal.com")
@@ -3903,6 +4072,10 @@ async function handler(req, res) {
 
   if (req.method !== "GET" && req.method !== "HEAD") {
     return res.status(405).send("Method Not Allowed");
+  }
+
+  if (mode === "store-directory") {
+    return handleStoreDirectory(req, res);
   }
 
   if (mode === "store-page") {

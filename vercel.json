@@ -9,6 +9,14 @@
       "destination": "/presale-matcher.html"
     },
     {
+      "source": "/store-directory",
+      "destination": "/api/apt-page?mode=store-directory"
+    },
+    {
+      "source": "/store-region/:region",
+      "destination": "/api/apt-page?mode=store-directory&region=:region"
+    },
+    {
       "source": "/store-search",
       "destination": "/api/apt-page?mode=store-page&region=서울특별시&city=강남구&place=역삼동"
     },
