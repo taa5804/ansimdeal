@@ -3904,6 +3904,15 @@ async function handleStoreCategorySitemap(req, res) {
 ========================================= */
 
 
+function shortRegionName(reg) {
+  return String(reg || "")
+    .replace(/특별자치시|특별자치도|특별시|광역시/g, "")
+    .replace(/충청북도/g, "충북").replace(/충청남도/g, "충남")
+    .replace(/전라북도|전북/g, "전북").replace(/전라남도/g, "전남")
+    .replace(/경상북도/g, "경북").replace(/경상남도/g, "경남")
+    .replace(/경기도/g, "경기").replace(/강원/g, "강원").replace(/제주/g, "제주");
+}
+
 async function handleStoreDirectory(req, res) {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800");
@@ -3924,7 +3933,7 @@ async function handleStoreDirectory(req, res) {
     }
 
     const pageTitle = fitSeoTitle(
-      reqRegion ? shortSido(reqRegion) + " 상가·부동산 전체" : "전국 상가·점포 지역 디렉토리",
+      reqRegion ? shortRegionName(reqRegion) + " 상가·부동산 전체" : "전국 상가·점포 지역 디렉토리",
       "안심딜",
       40
     );
@@ -3963,7 +3972,7 @@ async function handleStoreDirectory(req, res) {
         </section>`;
     } else {
       const dongs = byRegion.get(reqRegion) || [];
-      const otherRegs = regions.filter(r => r !== reqRegion).map(r => '<a class="hub-chip region" href="/store-region/' + pathEncode(r) + '">' + html(shortSido(r)) + '</a>').join("");
+      const otherRegs = regions.filter(r => r !== reqRegion).map(r => '<a class="hub-chip region" href="/store-region/' + pathEncode(r) + '">' + html(shortRegionName(r)) + '</a>').join("");
       const dongLinks = dongs.map(d => '<a class="hub-chip" href="/store-search/' + [d.region, d.city, d.place].map(pathEncode).join("/") + '">' + html(d.city + " " + d.place) + (d.households > 0 ? " (" + d.households.toLocaleString() + "세대)" : "") + '</a>').join("");
       const brkLinks = dongs.map(d => '<a class="hub-chip brk" href="/broker-search/' + [d.region, d.city, d.place].map(pathEncode).join("/") + '">' + html(d.city + " " + d.place + " 부동산") + '</a>').join("");
       bodyHtml = `
