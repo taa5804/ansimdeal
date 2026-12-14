@@ -179,16 +179,15 @@
     </a>
     <div class="top-actions">
       <button type="button" id="adminBtn" onclick="openAdminLedger()" style="display:none; background:#334155; color:#fff; border:none; padding:7px 11px; border-radius:9px; font-size:12px; font-weight:800; cursor:pointer;">📋 VIP 접수대장</button>
-      <button type="button" onclick="openTermsModal('all')" style="background:#ffffff; border:1.5px solid #2563eb; color:#1d4ed8; padding:7px 12px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">📜 MGM·혜택 공식약관</button>
-      <button type="button" class="btn-top-partner" onclick="openPartnerModal()">⚡ 분양 현장 10초 무료 등록</button>
+      <button type="button" onclick="openDirectorQrOrderModal('상업용 신축분양 현장', '분양본부')" style="background:#059669; border:none; color:#ffffff; padding:7px 12px; border-radius:9px; font-size:12px; font-weight:900; cursor:pointer;">🚗 본부장 QR(500/1000장)·전용방 신청</button>
       <a href="/home.html" class="btn-top-home">← 안심딜 메인</a>
     </div>
   </div>
 
   <header class="hero">
-    <span class="hero-eyebrow">ANSIMDEAL COMMERCIAL PRESALE VIP</span>
-    <h1>전국 오피스텔 · 상가 · 지식산업센터<br>VIP 지명 방문 예약</h1>
-    <p>공식 홈페이지 직접 예약 시 제외되는 <b>VIP 입주·개업 축하 지원(최대 100만 원 상당)</b>을<br>안심딜 사전 지명 예약으로 안전하게 챙기세요. (분양사 정산 완료 직후 지급)</p>
+    <span class="hero-eyebrow">ANSIMDEAL COMMERCIAL PRESALE &amp; VIDEO WEBPUSH</span>
+    <h1>전국 오피스텔 · 상가 · 지식산업센터<br>자동차 QR &amp; 30초 동영상 웹푸시</h1>
+    <p>전화번호 비노출 자동차 QR(<b>1,000원 · 500/1,000장</b>) + 30초 동영상 웹푸시(<b>1,000원, VAT 별도</b>) · <b>플랫폼 MGM 0원</b></p>
   </header>
 
   <section class="filter-card">
@@ -527,20 +526,20 @@
               <div class="info-box"><small>입주 예정</small><b>${item.move_in || '-'}</b></div>
               <div class="info-box" style="grid-column:1/-1;"><small>공급 조건 · 안내</small><b>${item.price_summary || '-'} (${item.contract_type || ''})</b></div>
             </div>
-            <div class="vip-notice">
-              <span class="vip-notice-title">★ VIP 지명 방문 입주·개업 축하 혜택 상세</span>
+            <div class="vip-notice" style="border-color:#059669;">
+              <span class="vip-notice-title" style="background:#059669;">🚗 본부장 전용 · QR(500/1000장) &amp; 웹푸시(1,000원)</span>
               <ul>
-                <li>• <b>지원 규모:</b> 최대 100만 원 상당 (가전·이사·입주청소·인테리어 지원)</li>
-                <li>• <b>적용 조건:</b> 사전 VIP 지명 등록 후 홍보관 방문 및 정계약 완료 시</li>
-                <li>• <b>지급 시점:</b> 계약금 완납 및 분양사 정산 완료 직후 투명 지급</li>
+                <li>• <b>자동차 QR:</b> 500장(50만 원) / 1,000장(100만 원) · VAT 별도</li>
+                <li>• <b>동영상 웹푸시:</b> 건당 1,000원 (VAT 별도 · 사원 25개 방)</li>
+                <li>• <b>수수료:</b> 플랫폼 MGM 0원 (사원 지명 MGM 100% 보장)</li>
               </ul>
             </div>
-            <button type="button" class="btn-vip-main" onclick="openVipModal('${esc(item.apt_name)}','${esc(item.category)}','${esc(browseUrl)}')">
-              ★ VIP 입주·개업 혜택 찜하고 ${browseLabel} ↗
+            <button type="button" class="btn-vip-main" style="background:linear-gradient(135deg,#059669,#047857);" onclick="openDirectorQrOrderModal('${esc(item.apt_name)}','${esc(item.category)}')">
+              🚗 자동차 QR 신청(500/1000장) · 결제 &amp; 전용 방 열기
             </button>
-            <button type="button" class="btn-vip-sub" onclick="openBridge('${esc(item.apt_name)}','${esc(item.category)}','${esc(browseUrl)}')">
-              🔍 번호 입력 없이 먼저 구경하기 ›
-            </button>
+            <a href="/presale-room?site=${encodeURIComponent(item.apt_name || '')}" class="btn-vip-sub" style="display:block; text-align:center; text-decoration:none;">
+              🏢 ${item.apt_name || '현장'} 전용 방(일괄 충전·웹푸시 발송) 바로가기 ›
+            </a>
           </div>
         </article>
       `;
@@ -670,6 +669,82 @@
     document.getElementById("adminModal").classList.add("active");
   };
 })();
+</script>
+
+<div id="directorQrOrderModal" class="modal-bg" onclick="if(event.target===this)closeDirectorQrOrderModal()">
+  <div class="modal-box" style="max-width:500px; background:#0b1f38; color:#f8fafc; border:1.5px solid rgba(214,178,110,0.45); border-radius:16px; padding:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 id="qrOrderTitle" style="font-size:16px; font-weight:900; color:#fde047;">🚗 상업용 분양 QR 신청 · 결제 · 전용 방</h3>
+      <button type="button" onclick="closeDirectorQrOrderModal()" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer;">✕</button>
+    </div>
+    <form onsubmit="submitDirectorQrOrder(event)">
+      <label style="display:block; font-size:12px; color:#fde047; font-weight:800; margin-bottom:4px;">분양 현장명 (전용 방 이름)</label>
+      <input id="ordSiteName" class="search-input" style="margin-bottom:10px;" required />
+      <label style="display:block; font-size:12px; color:#fde047; font-weight:800; margin-bottom:4px;">QR 수량 선택 (사원 25개 방 기준)</label>
+      <select id="ordQty" class="search-input" style="margin-bottom:10px;" onchange="updateOrderPrice()">
+        <option value="500">500장 (사원 25명 × 각 20장) — 500,000원 (VAT 별도)</option>
+        <option value="1000">1,000장 (사원 25명 × 각 40장) — 1,000,000원 (VAT 별도)</option>
+      </select>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <input id="ordDirectorName" class="search-input" style="margin:0;" placeholder="본부장 성함" required />
+        <input id="ordDirectorPhone" class="search-input" style="margin:0;" placeholder="연락처 (010)" required />
+      </div>
+      <input id="ordAddress" class="search-input" style="margin-bottom:10px;" placeholder="카드 배송지 (홍보관/사무실)" required />
+      <div style="background:#071426; border:1px solid rgba(52,211,153,0.45); border-radius:10px; padding:12px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:13px;">
+          <span>결제 예정 금액 (VAT 10% 포함)</span>
+          <b id="ordTotalPrice" style="font-size:16px; color:#fde047;">550,000원 (공급가 500,000원 + VAT)</b>
+        </div>
+        <select id="ordPayMethod" class="search-input" style="margin-bottom:6px;">
+          <option value="계좌이체">계좌이체 입금 (세금계산서 발행)</option>
+          <option value="카드결제">법인/개인 카드 결제 요청</option>
+          <option value="후불협의">세금계산서 후불 협의</option>
+        </select>
+        <div style="font-size:11.5px; color:#94a3b8;">※ 카드 공급가: 1,000원(VAT 별도) / 30초 동영상 웹푸시: 건당 1,000원(VAT 별도)</div>
+      </div>
+      <button type="submit" style="width:100%; background:#059669; color:#fff; border:none; border-radius:10px; padding:13px; font-size:14.5px; font-weight:900; cursor:pointer;">✅ 결제 신청 및 25사원 전용 방 즉시 개설하기</button>
+    </form>
+  </div>
+</div>
+<script>
+var currentOrderBuilder = "";
+window.openDirectorQrOrderModal = function(aptName, builder) {
+  currentOrderBuilder = builder || "";
+  document.getElementById("ordSiteName").value = aptName || "";
+  document.getElementById("qrOrderTitle").textContent = "🚗 " + (aptName || "분양현장") + " QR 신청 · 결제 · 전용 방";
+  updateOrderPrice();
+  document.getElementById("directorQrOrderModal").classList.add("active");
+};
+window.closeDirectorQrOrderModal = function() {
+  document.getElementById("directorQrOrderModal").classList.remove("active");
+};
+window.updateOrderPrice = function() {
+  var q = Number(document.getElementById("ordQty").value || 500);
+  var supply = q * 1000;
+  var total = Math.round(supply * 1.1);
+  document.getElementById("ordTotalPrice").textContent = total.toLocaleString() + "원 (공급가 " + supply.toLocaleString() + "원 + VAT)";
+};
+window.submitDirectorQrOrder = async function(e) {
+  e.preventDefault();
+  var siteName = document.getElementById("ordSiteName").value.trim();
+  var qty = Number(document.getElementById("ordQty").value || 500);
+  var directorName = document.getElementById("ordDirectorName").value.trim();
+  var directorPhone = document.getElementById("ordDirectorPhone").value.trim();
+  var deliveryAddress = document.getElementById("ordAddress").value.trim();
+  var paymentMethod = document.getElementById("ordPayMethod").value;
+  try {
+    await fetch("/api/presale-qr-system", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "create_order", siteName, builder: currentOrderBuilder, qty, directorName, directorPhone, deliveryAddress, paymentMethod })
+    });
+  } catch (err) {}
+  closeDirectorQrOrderModal();
+  if (confirm("✅ [" + siteName + "] QR " + qty + "장 신청 및 전용 방(25개 방)이 개설되었습니다!\n\n지금 바로 전용 방으로 이동하시겠습니까?")) {
+    location.href = "/presale-room?site=" + encodeURIComponent(siteName);
+  }
+};
+window.openTermsModal = function() { alert("플랫폼 MGM 수수료 0원 / 고급 QR 1,000원(VAT 별도) / 30초 동영상 웹푸시 1,000원(VAT 별도)"); };
 </script>
 </body>
 </html>

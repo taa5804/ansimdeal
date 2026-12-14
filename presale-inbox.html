@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>30초 모델하우스 · 예약 상담</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #071426; color: #f8fafc; min-height: 100vh; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 12px 12px 30px; }
+  .card { background: #0b1f38; border: 1.5px solid rgba(214,178,110,0.45); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  .badge { display: inline-block; background: #1d4ed8; color: #fff; font-size: 11px; font-weight: 900; padding: 4px 10px; border-radius: 999px; margin-bottom: 10px; }
+  h1 { font-size: 20px; font-weight: 900; color: #fff; margin-bottom: 8px; }
+  .sub { font-size: 13px; color: #cbd5e1; line-height: 1.55; margin-bottom: 14px; }
+  .agree-box { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); border-radius: 10px; padding: 12px; font-size: 12.5px; color: #e2e8f0; margin-bottom: 14px; display: flex; gap: 8px; align-items: flex-start; }
+  .btn-allow { width: 100%; background: linear-gradient(135deg, #059669, #047857); color: #fff; border: none; border-radius: 12px; padding: 15px; font-size: 15.5px; font-weight: 900; cursor: pointer; }
+  .inbox-card { display: none; }
+  .inbox-card.active { display: block; }
+  .video-stage { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.15); }
+  video { width: 100%; display: block; max-height: 78vh; object-fit: contain; background: #000; }
+  .btn-video-cta {
+    width: 100%;
+    margin-top: 10px;
+    background: linear-gradient(135deg, #00914b, #047857);
+    color: #fff;
+    border: 2px solid #fde047;
+    border-radius: 14px;
+    padding: 15px;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 145, 75, 0.45);
+  }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 999; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg.active { display: flex; }
+  .modal-box { background: #0b1f38; border: 1.5px solid #fde047; border-radius: 16px; padding: 20px; width: 100%; max-width: 380px; }
+  .inp { width: 100%; background: #071426; border: 1px solid rgba(255,255,255,0.25); color: #fff; padding: 12px; border-radius: 9px; font-size: 14px; margin-bottom: 10px; }
+  .btn-book { width: 100%; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; border: none; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 900; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="position:sticky; top:0; z-index:100; background:rgba(7,20,38,0.94); backdrop-filter:blur(8px); padding:8px 0; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <button type="button" onclick="if(history.length>1){history.back();}else{location.href='/presale-matcher';}" style="background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.25); padding:6px 12px; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer;">← 뒤로가기</button>
+    <span id="siteBadge" style="font-size:12px; color:#fde047; font-weight:900;"></span>
+  </div>
+
+  <!-- 1단계: 길거리 QR 첫 스캔 시 -->
+  <div id="step1Card" class="card">
+    <span class="badge">5초 간편 자동차 QR 등록 · 알림 필수</span>
+    <h1 id="siteTitle">안심주차 자동차 QR 등록</h1>
+    <p class="sub">아래 휴대폰 번호 입력 후 <b style="color:#fde047;">반드시 [알림 허용]을 누르셔야 자동차 QR 등록이 완료</b>됩니다. (주차 호출 알림 및 30초 모델하우스 영상·혜택 수신)</p>
+    <input id="regPhone" class="inp" type="tel" value="010-2286-4150" placeholder="본인 휴대폰 번호 (010-0000-0000)" />
+    <label class="agree-box">
+      <input type="checkbox" id="agreeChk" checked style="margin-top:3px; transform:scale(1.15);" />
+      <span><b>[필수]</b> 안심주차 호출 알림 및 지역 분양·생활 혜택 정보 웹푸시 수신에 동의합니다.</span>
+    </label>
+    <button type="button" class="btn-allow" onclick="allowAndOpenInbox()">🔔 알림 허용하고 자동차 QR 등록 완료 ▶</button>
+    <div id="swStatusText" style="font-size:11.5px; color:#94a3b8; margin-top:8px; text-align:center;"></div>
+  </div>
+
+  <!-- 2단계: 동영상 화면 + 클릭 가능한 예약 상담 버튼 -->
+  <div id="step2Inbox" class="inbox-card">
+    <div class="video-stage">
+      <video id="modelhouseVideo" src="/modelhouse-sample-30s.mp4" controls playsinline preload="auto"></video>
+    </div>
+    <button type="button" class="btn-video-cta" onclick="openConsultPopup()">
+      📅 모델하우스 방문 · 예약 상담 신청 ▶
+    </button>
+  </div>
+</div>
+
+<!-- 예약 상담 팝업 (버튼 누르면 즉시 뜸) -->
+<div id="consultModal" class="modal-bg" onclick="if(event.target===this)closeConsultPopup()">
+  <div class="modal-box">
+    <h2 style="font-size:17px; font-weight:900; color:#fde047; margin-bottom:6px;">📅 모델하우스 방문 · 예약 상담</h2>
+    <p style="font-size:12.5px; color:#cbd5e1; margin-bottom:12px;">휴대폰 번호만 남기시면 전담 담당자가 바로 안내 연락드립니다.</p>
+    <input id="custPhone" class="inp" type="tel" placeholder="휴대폰 번호 (010-0000-0000)" />
+    <button type="button" class="btn-book" onclick="submitLead()">✅ 예약 상담 신청하기</button>
+    <button type="button" onclick="closeConsultPopup()" style="width:100%; margin-top:8px; background:rgba(255,255,255,0.08); color:#cbd5e1; border:1px solid rgba(255,255,255,0.2); border-radius:10px; padding:10px; font-size:13px; font-weight:800; cursor:pointer;">닫기</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const params = new URLSearchParams(location.search);
+  const siteName = params.get("site") || "롯데캐슬르웨스트";
+  const agentNo = Number(params.get("agent") || 1);
+  const videoParam = params.get("video");
+  const isDirect = params.get("direct") === "1" || Boolean(videoParam);
+
+  document.getElementById("siteBadge").textContent = siteName;
+  document.getElementById("siteTitle").textContent = siteName + " 안심주차 · 알림 등록";
+
+  if (videoParam) {
+    const vEl = document.getElementById("modelhouseVideo");
+    if (vEl) vEl.src = videoParam;
+  }
+  if (isDirect) {
+    document.getElementById("step1Card").style.display = "none";
+    document.getElementById("step2Inbox").classList.add("active");
+    const vid = document.getElementById("modelhouseVideo");
+    if (vid) {
+      vid.setAttribute("autoplay", "autoplay");
+      vid.setAttribute("muted", "muted");
+      try { vid.play(); } catch (e) {}
+    }
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  window.allowAndOpenInbox = async function() {
+    if (!document.getElementById("agreeChk").checked) {
+      alert("알림 수신 동의에 체크해 주세요.");
+      return;
+    }
+    const phone = (document.getElementById("regPhone").value || "").replace(/\D/g, "");
+    const statusEl = document.getElementById("swStatusText");
+
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      alert("이 브라우저는 웹푸시를 지원하지 않습니다. (아이폰 사파리는 하단 공유 → '홈 화면에 추가' 후 열어주세요)");
+      return;
+    }
+
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      alert("⚠️ [알림 허용]을 누르셔야 자동차 QR 등록이 완료됩니다! 다시 눌러 [허용]을 선택해 주세요.");
+      return;
+    }
+
+    try {
+      if (statusEl) statusEl.textContent = "웹푸시 기기 등록 중...";
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const keyRes = await fetch("/api/webpush-presale");
+      const keyJson = await keyRes.json();
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyJson.publicKey)
+      });
+      await fetch("/api/webpush-presale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "subscribe", phone, siteName, subscription: sub })
+      });
+      if (statusEl) statusEl.textContent = "✅ 실제 웹푸시 기기 등록 완료!";
+    } catch (err) {
+      alert("웹푸시 구독 등록 실패: " + (err.message || err));
+      return;
+    }
+
+    fetch("/api/presale-qr-system", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "register_qr", siteName, agent: agentNo })
+    }).catch(() => {});
+
+    document.getElementById("step1Card").style.display = "none";
+    document.getElementById("step2Inbox").classList.add("active");
+    const vid = document.getElementById("modelhouseVideo");
+    if (vid) { try { vid.play(); } catch (e) {} }
+  };
+
+  window.openConsultPopup = function() {
+    document.getElementById("consultModal").classList.add("active");
+    setTimeout(() => { try { document.getElementById("custPhone").focus(); } catch(e){} }, 100);
+  };
+  window.closeConsultPopup = function() {
+    document.getElementById("consultModal").classList.remove("active");
+  };
+
+  window.submitLead = async function() {
+    const customerPhone = document.getElementById("custPhone").value.trim();
+    if (!customerPhone) {
+      alert("휴대폰 번호를 입력해 주세요.");
+      return;
+    }
+    const res = await fetch("/api/presale-qr-system", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "submit_lead", siteName, agent: agentNo, customerPhone })
+    });
+    const j = await res.json();
+    if (j.ok) {
+      closeConsultPopup();
+      alert("✅ 모델하우스 방문 예약 상담이 접수되었습니다!");
+    } else {
+      alert("접수 중 오류가 발생했습니다.");
+    }
+  };
+})();
+</script>
+</body>
+</html>
