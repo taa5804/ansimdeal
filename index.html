@@ -1288,6 +1288,11 @@
     body.embed-mode .seo-hub-footer { display: none !important; }
     body.embed-mode #panel-map { border-radius: 0 !important; border: none !important; }
 
+  
+    body.preset-only-map #tabBtnUtility,
+    body.preset-only-map .preset-hide-btn { display: none !important; }
+    body:not(.preset-only-map) #backToOriginBtn { display: none !important; }
+
   </style>
 <!-- Vercel Web Analytics -->
 <script defer src="/_vercel/insights/script.js"></script>
@@ -1333,6 +1338,15 @@
     <button type="button" id="tabBtnMap" class="tool-tab-btn map-tab active" onclick="switchToolTab('map')">
       <span>🗺️ 상권분석 지도</span>
     </button>
+    <button type="button" id="tabBtnUtility" class="tool-tab-btn util-tab" onclick="switchToolTab('utility')">
+      <span>⚡ 전기·수도·가스 입주연결·해지정산</span>
+    </button>
+    <a href="/home.html" class="tool-tab-btn preset-hide-btn" style="background:linear-gradient(135deg,#1165d7,#1d4ed8) !important;color:#ffffff !important;box-shadow:0 2px 8px rgba(17,101,215,0.32) !important;text-decoration:none !important;">
+      <span>매수,매물 등록 바로가기 ›</span>
+    </a>
+    <a href="/presale-matcher" class="tool-tab-btn preset-hide-btn" style="background:linear-gradient(135deg,#0d2238,#1b3b5c) !important;color:#fde047 !important;border:1.5px solid rgba(250,204,21,0.75) !important;box-shadow:0 2px 8px rgba(13,34,56,0.32) !important;text-decoration:none !important;">
+      <span>🏢 오피스텔·상가·지산 분양 VIP ›</span>
+    </a>
 
 
   </nav>
@@ -2122,6 +2136,9 @@ const industryKeywordEl = document.getElementById("industryKeyword");
 function goBackFromMap() {
   const qs = new URLSearchParams(window.location.search);
   const preset = qs.get("preset");
+  if (preset === "mart" || preset === "hospital") {
+    document.body.classList.add("preset-only-map");
+  }
   if (window.history.length > 1 && document.referrer) {
     window.history.back();
     return;
