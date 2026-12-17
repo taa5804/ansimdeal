@@ -1279,7 +1279,16 @@
     margin-top: 10px !important;
   }
 }
-</style>
+
+    body.embed-mode { background: #ffffff; }
+    body.embed-mode .wrap { max-width: 100%; padding: 0; }
+    body.embed-mode .header,
+    body.embed-mode .tool-tabs,
+    body.embed-mode footer,
+    body.embed-mode .seo-hub-footer { display: none !important; }
+    body.embed-mode #panel-map { border-radius: 0 !important; border: none !important; }
+
+  </style>
 <!-- Vercel Web Analytics -->
 <script defer src="/_vercel/insights/script.js"></script>
 
@@ -2115,6 +2124,11 @@ const catSmallEl = document.getElementById("catSmall");
 const industryKeywordEl = document.getElementById("industryKeyword");
 
 function initIndustrySelects() {
+  const qs = new URLSearchParams(window.location.search);
+  if (qs.get("embed") === "1") {
+    document.body.classList.add("embed-mode");
+  }
+  const preset = qs.get("preset");
   catLargeEl.innerHTML = "";
   Object.keys(SEMAS_INDUSTRIES).forEach(function(code) {
     const opt = document.createElement("option");
@@ -2122,8 +2136,16 @@ function initIndustrySelects() {
     opt.textContent = SEMAS_INDUSTRIES[code].name;
     catLargeEl.appendChild(opt);
   });
-  catLargeEl.value = "I2";
-  populateMid("I2", "비알코올", "카페/커피전문점");
+  if (preset === "mart") {
+    catLargeEl.value = "G2";
+    populateMid("G2", "종합소매", "슈퍼마켓/식자재마트");
+  } else if (preset === "hospital") {
+    catLargeEl.value = "Q1";
+    populateMid("Q1", "의원", "내과/소아과/가정의학과");
+  } else {
+    catLargeEl.value = "I2";
+    populateMid("I2", "비알코올", "카페/커피전문점");
+  }
 }
 
 function populateMid(largeCode, targetMid, targetSmall) {
