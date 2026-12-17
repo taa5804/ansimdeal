@@ -154,22 +154,21 @@
       <button type="button" id="tabCallBtn" class="exp-tab" onclick="switchExpTab('call')">📢 차량이동 요청 체험</button>
     </div>
 
-    <!-- 1. 차량번호 & 전화번호 입력 (등록) 창 + 설명 -->
+    <!-- 1. 전화번호 입력 (등록) 창 + 설명 (차량번호 없음) -->
     <div id="panelReg" class="exp-panel active">
       <h3>안심주차 QR 등록</h3>
-      <p><b>차량번호와 휴대폰번호(010)를 입력</b>하고<br>알림 허용을 누르면 즉시 등록됩니다.</p>
-      <input type="text" id="demoCarInput" class="exp-input" placeholder="차량번호 입력 (예: 12가 3456)" maxlength="12">
-      <input type="tel" id="demoPhoneInput" class="exp-input" placeholder="010-0000-0000 (휴대폰번호 입력)" maxlength="13">
-      <button type="button" class="exp-btn" onclick="runDemoReg()">✅ 차량번호·휴대폰 등록 &amp; 알림 허용 체험</button>
+      <p>차량번호 입력 없이 <b>휴대폰번호(010)만 입력</b>하고<br>알림 허용을 누르면 즉시 등록됩니다.</p>
+      <input type="tel" id="demoPhoneInput" class="exp-input" placeholder="010-0000-0000 (휴대폰번호만 입력)" maxlength="13">
+      <button type="button" class="exp-btn" onclick="runDemoReg()">✅ 휴대폰번호 등록 &amp; 알림 허용 체험</button>
       <div id="demoRegMsg" class="exp-msg">✅ 등록 완료! 이제 010 번호 노출 없이 차량이동 요청 및 분양 안내 알림을 받을 수 있습니다.</div>
       <div class="exp-guide">
         <div class="exp-guide-title">
           <span>📋 차주 등록 방법</span>
-          <span class="exp-badge">010 비노출</span>
+          <span class="exp-badge">차량번호 입력 없음</span>
         </div>
         <b>① 스마트폰 카메라로 차량 QR 스캔</b><br>
-        <b>② 차량번호와 휴대폰번호를 입력하고 등록하기 버튼을 누르세요.</b><br>
-        <b>③ 화면의 [알림 허용]을 눌러주세요.</b> (차량에 내 번호가 노출되지 않으며 분양·단지 안내 수신 가능)
+        <b>② 본인 휴대폰번호(010)만 입력 후 [등록] 터치</b><br>
+        <b>③ 화면의 [알림 허용]을 누르면 즉시 완료!</b> (차량에 내 번호가 노출되지 않으며 분양·단지 안내 수신 가능)
       </div>
     </div>
 
@@ -302,13 +301,7 @@
     document.getElementById("panelCall").classList.toggle("active", tab === "call");
   }
   function runDemoReg() {
-    const car = (document.getElementById("demoCarInput").value || "").trim();
     const val = (document.getElementById("demoPhoneInput").value || "").replace(/[^0-9]/g, "");
-    if (!car) {
-      alert("차량번호를 입력해 주세요. (예: 12가 3456)");
-      document.getElementById("demoCarInput").focus();
-      return;
-    }
     if (!/^01[0-9]{8,9}$/.test(val)) {
       alert("체험하실 010 휴대폰번호를 입력해 주세요. (예: 010-1234-5678)");
       document.getElementById("demoPhoneInput").focus();
