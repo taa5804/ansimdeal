@@ -4,7 +4,7 @@
 
 const SUPABASE_URL =
 
-  "https://wpshlmijsscmlasqtapa.supabase.co";
+  "https://dcysjuxyjqtvkihdsjvv.supabase.co";
 
 
 
